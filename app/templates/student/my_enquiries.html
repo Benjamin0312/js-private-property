@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}My Enquiries — JS Private Property{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <h1 class="text-3xl font-bold text-gray-900">My Enquiries</h1>
+    <p class="text-sm text-gray-500 mt-1 mb-8">Track the status of your accommodation enquiries, application form, and signed documents.</p>
+
+    {% if enquiries %}
+        <div class="space-y-4">
+            {% for item in enquiries %}
+                <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <h2 class="text-lg font-bold text-gray-900">{{ item.property_name }}</h2>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold
+                                {% if item.status == 'Pending' %}bg-amber-100 text-amber-800
+                                {% elif item.status == 'Application Open' %}bg-blue-100 text-blue-800
+                                {% elif item.status == 'Application Submitted' %}bg-indigo-100 text-indigo-800
+                                {% elif item.status == 'Student Signed' %}bg-amber-100 text-amber-900
+                                {% elif item.status == 'Signed' %}bg-green-100 text-green-800
+                                {% elif item.status == 'Cancelled' %}bg-gray-100 text-gray-600
+                                {% else %}bg-red-100 text-red-800{% endif %}">
+                                {{ 'Awaiting Landlord Signature' if item.status == 'Student Signed' else ('Fully Signed ✓' if item.status == 'Signed' else item.status) }}
+                            </span>
+                        </div>
+                        <p class="text-sm text-gray-500 mt-0.5">{{ item.address }}, {{ item.city }}</p>
+                        <div class="mt-2 text-xs text-gray-600 flex flex-wrap gap-4">
+                            <span><strong>Room:</strong> {{ item.room_label or 'Any available' }}</span>
+                            <span><strong>Funding:</strong> {{ item.funding_type }}</span>
+                            {% if item.move_in_date %}
+                                <span><strong>Move-in:</strong> {{ item.move_in_date }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        {% if item.status == 'Application Open' %}
+                            <a href="{{ url_for('student.complete_application', enquiry_id=item.enquiry_id) }}"
+                               class="px-5 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 transition shadow-sm">
+                                Complete Application Form
+                            </a>
+                        {% elif item.status == 'Application Submitted' %}
+                            <a href="{{ url_for('student.sign_lease', enquiry_id=item.enquiry_id) }}"
+                               class="px-5 py-2.5 rounded-xl bg-indigo-700 text-white text-sm font-semibold hover:bg-indigo-800 transition shadow-sm">
+                                Review &amp; Sign Documents
+                            </a>
+                        {% elif item.status in ['Student Signed', 'Signed'] %}
+                            {% if item.signed_lease_path %}
+                                <a href="{{ url_for('static', filename=item.signed_lease_path) }}" target="_blank"
+                                   class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition">
+                                    Lease Agreement (PDF)
+                                </a>
+                            {% endif %}
+                            {% if item.signed_terms_path %}
+                                <a href="{{ url_for('static', filename=item.signed_terms_path) }}" target="_blank"
+                                   class="px-3 py-2 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition">
+                                    Terms &amp; Declaration (PDF)
+                                </a>
+                            {% endif %}
+                            {% if item.signed_house_rules_path %}
+                                <a href="{{ url_for('static', filename=item.signed_house_rules_path) }}" target="_blank"
+                                   class="px-3 py-2 rounded-xl bg-slate-700 text-white text-xs font-semibold hover:bg-slate-800 transition">
+                                    House Rules (PDF)
+                                </a>
+                            {% endif %}
+                        {% endif %}
+
+                        {% if item.status in ['Pending', 'Application Open', 'Application Submitted'] %}
+                            <form method="POST"
+                                  action="{{ url_for('student.cancel_enquiry', enquiry_id=item.enquiry_id) }}"
+                                  onsubmit="return confirm('Are you sure you want to cancel your enquiry for {{ item.property_name }}?');">
+                                <button type="submit"
+                                        class="px-3.5 py-2 rounded-xl border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50 transition">
+                                    Cancel Enquiry
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="bg-white rounded-2xl border border-gray-200 p-16 text-center">
+            <h2 class="text-lg font-bold text-gray-900">No enquiries yet</h2>
+            <p class="text-sm text-gray-500 mt-1">Browse properties and send your first enquiry</p>
+            <a href="{{ url_for('public.browse') }}"
+               class="inline-block mt-5 px-5 py-2.5 rounded-xl border border-gray-300 text-gray-800 text-sm font-semibold hover:bg-gray-50 transition">
+                Browse Properties
+            </a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

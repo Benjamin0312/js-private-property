@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Application — {{ record.student_name }}{% endblock %}
+
+{% block content %}
+{% set f = record.parsed_form %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+    <a href="{{ url_for('admin.enquiries_inbox') }}" class="text-sm text-gray-500 hover:text-gray-800 inline-flex items-center gap-1">
+        &larr; Back to Enquiries Inbox
+    </a>
+
+    <!-- Header -->
+    <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <span class="text-xs font-bold uppercase text-blue-700">Submitted Application</span>
+            <h1 class="text-2xl font-bold text-gray-900 mt-0.5">{{ f.section_1_applicant.title }} {{ f.section_1_applicant.full_name }}</h1>
+            <p class="text-sm text-gray-500">{{ record.property_name }} • {{ record.room_label }} ({{ record.room_type }} — R{{ record.monthly_rent }}/mo)</p>
+        </div>
+        {% if record.signed_lease_path %}
+            <a href="{{ url_for('static', filename=record.signed_lease_path) }}" target="_blank"
+               class="px-4 py-2.5 rounded-xl bg-green-600 text-white text-xs font-semibold hover:bg-green-700 transition">
+                Download Signed Lease (PDF)
+            </a>
+        {% endif %}
+    </div>
+
+    <!-- Section 11: Uploaded Supporting Documents -->
+    <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+        <h2 class="text-lg font-bold text-gray-900 mb-4">Uploaded Supporting Documents</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+            {% set doc_links = [
+                ("ID / Passport", record.id_document_path),
+                ("Proof of Address", record.proof_of_address_path),
+                ("Recent Photo", record.recent_photo_path),
+                ("Proof of Registration", record.proof_of_reg_path),
+                ("Academic Results", record.academic_results_path),
+                ("Student Card", record.student_card_path),
+                ("Bursary Letter", record.bursary_letter_path),
+                ("NSFAS Status Screenshot", record.nsfas_screenshot_path)
+            ] %}
+            {% for label, path in doc_links %}
+                <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50 flex flex-col justify-between">
+                    <span class="font-semibold text-gray-800">{{ label }}</span>
+                    {% if path %}
+                        <a href="{{ url_for('static', filename=path) }}" target="_blank"
+                           class="mt-2 inline-block text-blue-700 font-semibold hover:underline">
+                            Open / Download &rarr;
+                        </a>
+                    {% else %}
+                        <span class="mt-2 text-gray-400">Not uploaded</span>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Applicant & Academic Details -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm text-sm space-y-2">
+            <h2 class="text-base font-bold text-gray-900 border-b border-gray-100 pb-2 mb-3">1. Applicant Details</h2>
+            <p><strong>ID / Passport:</strong> {{ f.section_1_applicant.id_passport }}</p>
+            <p><strong>Nationality / Gender:</strong> {{ f.section_1_applicant.nationality }} • {{ f.section_1_applicant.gender }}</p>
+            <p><strong>Mobile / WhatsApp:</strong> {{ f.section_1_applicant.mobile_number }} / {{ f.section_1_applicant.whatsapp_number }}</p>
+            <p><strong>Email:</strong> {{ f.section_1_applicant.email }}</p>
+            <p><strong>Home Address:</strong> {{ f.section_1_applicant.home_address }}</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm text-sm space-y-2">
+            <h2 class="text-base font-bold text-gray-900 border-b border-gray-100 pb-2 mb-3">2. Academic & Funding Details</h2>
+            <p><strong>Institution:</strong> {{ f.section_2_academic.institution }} {{ f.section_2_academic.institution_other or '' }}</p>
+            <p><strong>Student Number:</strong> {{ f.section_2_academic.student_number }}</p>
+            <p><strong>Course & Year:</strong> {{ f.section_2_academic.course_of_study }} ({{ f.section_2_academic.year_of_study }})</p>
+            <p><strong>Bursary / Funding:</strong> {{ f.section_4_5_bursary.has_bursary }} ({{ f.section_4_5_bursary.bursar_name or 'Self-funded' }})</p>
+            <p><strong>Payment Method & Date:</strong> {{ f.section_3_sponsor.payment_method }} on {{ f.section_3_sponsor.payment_date }}</p>
+        </div>
+    </div>
+
+    <!-- Sponsor & Emergency Contacts -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm text-sm space-y-2">
+            <h2 class="text-base font-bold text-gray-900 border-b border-gray-100 pb-2 mb-3">3. Parent / Guardian / Sponsor</h2>
+            <p><strong>Name:</strong> {{ f.section_3_sponsor.title }} {{ f.section_3_sponsor.full_name }} ({{ f.section_3_sponsor.relation }})</p>
+            <p><strong>ID Number:</strong> {{ f.section_3_sponsor.id_passport }}</p>
+            <p><strong>Mobile / Email:</strong> {{ f.section_3_sponsor.mobile_number }} • {{ f.section_3_sponsor.email }}</p>
+            <p><strong>Address:</strong> {{ f.section_3_sponsor.home_address }}</p>
+            {% if f.section_3_sponsor.employer_name %}
+                <p><strong>Employer:</strong> {{ f.section_3_sponsor.employer_name }} ({{ f.section_3_sponsor.employer_contact_number }})</p>
+            {% endif %}
+        </div>
+
+        <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm text-sm space-y-2">
+            <h2 class="text-base font-bold text-gray-900 border-b border-gray-100 pb-2 mb-3">7–10. Medical, Contacts & Declarations</h2>
+            <p><strong>Medical Aid:</strong> {{ f.section_7_medical.has_medical_aid }} {% if f.section_7_medical.has_medical_aid == 'Yes' %}({{ f.section_7_medical.medical_aid_name }} #{{ f.section_7_medical.membership_number }}){% endif %}</p>
+            <p><strong>Illnesses / Allergies:</strong> {{ f.section_7_medical.illnesses_allergies }}</p>
+            <p><strong>Criminally Charged:</strong> {{ f.section_8_criminal.criminally_charged }}</p>
+            <p><strong>Contact 1:</strong> {{ f.section_9_contacts.contact_1.full_name }} ({{ f.section_9_contacts.contact_1.relation }}) — {{ f.section_9_contacts.contact_1.mobile_number }}</p>
+            <p><strong>Contact 2:</strong> {{ f.section_9_contacts.contact_2.full_name }} ({{ f.section_9_contacts.contact_2.relation }}) — {{ f.section_9_contacts.contact_2.mobile_number }}</p>
+            <p><strong>License / Alcohol / Smoke:</strong> {{ f.section_10_general.drivers_license }} / {{ f.section_10_general.drinks_alcohol }} / {{ f.section_10_general.smokes }}</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

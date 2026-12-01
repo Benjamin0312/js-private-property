@@ -1,0 +1,9 @@
+venv/
+__pycache__/
+*.pyc
+.env
+instance/
+app/static/uploads/documents/*
+app/static/uploads/leases/*
+app/static/uploads/properties/*
+!app/static/uploads/**/.gitkeep

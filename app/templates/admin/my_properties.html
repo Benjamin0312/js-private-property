@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}My Properties — JS Private Property{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900">My Properties</h1>
+            <p class="text-sm text-gray-500 mt-1">Manage student residences, room availability, and monthly rates.</p>
+        </div>
+        <a href="{{ url_for('admin.add_property') }}"
+           class="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition shadow-sm text-center">
+            + Add New Property
+        </a>
+    </div>
+
+    {% if properties %}
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {% for prop in properties %}
+                <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="h-48 bg-gray-100 relative overflow-hidden">
+                            {% if prop.main_image_path %}
+                                {% if prop.main_image_path.startswith('http') %}
+                                    <img src="{{ prop.main_image_path }}" alt="{{ prop.name }}" class="w-full h-full object-cover">
+                                {% else %}
+                                    <img src="{{ url_for('static', filename=prop.main_image_path) }}" alt="{{ prop.name }}" class="w-full h-full object-cover">
+                                {% endif %}
+                            {% else %}
+                                <div class="w-full h-full flex items-center justify-center text-gray-400 text-xs font-medium">
+                                    No image uploaded
+                                </div>
+                            {% endif %}
+                            <span class="absolute top-3 right-3 px-2.5 py-0.5 rounded-full text-xs font-semibold
+                                {% if prop.status == 'Active' %}bg-green-100 text-green-700{% else %}bg-gray-200 text-gray-700{% endif %}">
+                                {{ prop.status }}
+                            </span>
+                        </div>
+
+                        <div class="p-5">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+                                {{ prop.property_type }} &bull; {{ prop.city }}
+                            </p>
+                            <h2 class="text-lg font-bold text-gray-900 mt-0.5">{{ prop.name }}</h2>
+                            <p class="text-xs text-gray-500 mt-0.5">{{ prop.address }}</p>
+
+                            <div class="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between text-xs">
+                                <div>
+                                    <span class="text-gray-400 block">Monthly Range</span>
+                                    <span class="font-bold text-gray-900">
+                                        R{{ prop.min_price or '0.00' }} &ndash; R{{ prop.max_price or '0.00' }}
+                                    </span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-gray-400 block">Rooms Available</span>
+                                    <span class="font-bold text-blue-700">
+                                        {{ prop.available_rooms or 0 }} / {{ prop.total_rooms or 0 }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-5 pb-5 flex items-center gap-2">
+                        <a href="{{ url_for('admin.manage_rooms', property_id=prop.property_id) }}"
+                           class="flex-1 py-2.5 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-blue-700 text-xs font-semibold text-center transition">
+                            Manage Rooms ({{ prop.total_rooms or 0 }})
+                        </a>
+
+                        <form method="POST"
+                              action="{{ url_for('admin.delete_property', property_id=prop.property_id) }}"
+                              onsubmit="return confirm('Delete {{ prop.name }} and all its rooms? This cannot be undone.');">
+                            <button type="submit"
+                                    class="py-2.5 px-3.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold transition">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="bg-white rounded-2xl border border-gray-200 p-16 text-center">
+            <h2 class="text-lg font-bold text-gray-900">No properties added yet</h2>
+            <p class="text-sm text-gray-500 mt-1">Click "+ Add New Property" to list your first student residence.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

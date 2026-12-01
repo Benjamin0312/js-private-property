@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Sign Lease, Declaration & House Rules — JS Private Property{% endblock %}
+
+{% block content %}
+{% set sec1 = app_data.get('section_1_applicant', {}) %}
+{% set sec2 = app_data.get('section_2_academic', {}) %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <a href="{{ url_for('student.my_enquiries') }}" class="text-sm text-gray-500 hover:text-gray-800 inline-flex items-center gap-1 mb-4">
+        &larr; Back to My Enquiries
+    </a>
+
+    <div class="bg-white rounded-2xl border border-gray-200 p-8 shadow-sm space-y-8">
+        <div class="border-b border-gray-100 pb-4">
+            <span class="px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-semibold uppercase">JS Private Property</span>
+            <h1 class="text-2xl font-bold text-gray-900 mt-2">Lease Agreement, Terms Declaration &amp; House Rules</h1>
+            <p class="text-sm text-gray-500 mt-0.5">{{ enquiry.property_name }} ({{ enquiry.address }}, {{ enquiry.city }}) &bull; {{ enquiry.room_label }}</p>
+        </div>
+
+        <!-- DOCUMENT 1: OFFICIAL LEASE AGREEMENT -->
+        <div class="bg-white rounded-xl border border-gray-300 p-6 space-y-4">
+            <div class="border-b border-gray-200 pb-3">
+                <span class="text-xs font-bold uppercase tracking-wider text-blue-700">Document 1 of 3</span>
+                <h2 class="text-lg font-bold text-gray-900">Lease Agreement</h2>
+                <p class="text-xs text-gray-600 mt-1">
+                    Between <strong>JUMA SUDDY</strong> (&ldquo;Landlord/Lessor&rdquo;) of
+                    <strong>{{ enquiry.property_name }} &mdash; {{ enquiry.address }}, {{ enquiry.city }}</strong> (&ldquo;Leased Property&rdquo;)
+                    and <strong>{{ enquiry.student_name }}</strong> (ID: {{ sec1.get('id_passport', 'N/A') }}, Student No: {{ sec2.get('student_number', 'N/A') }}).
+                </p>
+            </div>
+
+            <div class="max-h-72 overflow-y-auto pr-2 space-y-2.5 text-xs text-gray-700 leading-relaxed">
+                <p><strong>1. Lease &amp; Period:</strong> Fixed-term lease from <strong>01 February 2026</strong> to <strong>30 November 2026</strong> for {{ enquiry.room_label }} ({{ enquiry.room_type }}).</p>
+                <p><strong>2. Rental:</strong> Monthly rental is <strong>R {{ enquiry.monthly_rent }}</strong> payable in advance on the 1st of each month. Pro-rata occupancy outside the lease period is <strong>R 350.00/day</strong> payable in advance. Bursary/NSFAS students must provide written approval confirmation or remain liable for monthly instalments until proof is submitted.</p>
+                <p><strong>3. Utilities &amp; Devices:</strong> Water, electricity, and internet are provided subject to fair usage; excessive usage may incur extra charges. All electronic devices must be registered at the office.</p>
+                <p><strong>4. Defects &amp; Duties:</strong> Report defects in writing within 3 days of commencement. Maintain premises cleanly, prevent drain blockages, make no alterations, and remove all personal property at lease end (unclaimed storage incurs <strong>R 250.00/month</strong> and is deemed abandoned after 6 months).</p>
+                <p><strong>5. Laundry:</strong> Available 07h00–19h00 using appropriate washing powder (no grated solid soap). Bursary/Financial Aid tenants receive 4 free wash loads/month (excluding tumble dry), non-transferable and non-refundable.</p>
+                <p><strong>6. Conduct, Visitors &amp; Security:</strong> No pets, no alcohol, no illegal drugs, no roof-covered smoking/hookah, no heating appliances, and no weapons. No visitors between 23h00 and 08h00; no opposite-gender visitors in bedrooms; no unauthorised sleepovers or parties. Keep rooms/windows locked; keys may not be lent out.</p>
+                <p><strong>7. Cancellation &amp; Indemnity:</strong> Fixed-term agreement; early cancellation requires 1 month's notice, forfeits advance payments, holds Tenant liable until a replacement occupies the room, and incurs a <strong>10%</strong> cancellation fee. Landlord is indemnified against indirect/force majeure losses. Selected <em>domicilium</em> address: <strong>{{ sec1.get('home_address', 'As per application') }}</strong>.</p>
+            </div>
+        </div>
+
+        <!-- DOCUMENT 2: TERMS AND CONDITIONS / DECLARATION -->
+        <div class="bg-slate-50 rounded-xl border border-slate-200 p-6 space-y-4">
+            <div class="border-b border-slate-200 pb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-blue-700">Document 2 of 3</span>
+                <h2 class="text-lg font-bold text-gray-900">Terms and Conditions / Declaration</h2>
+                <p class="text-xs text-gray-600">By signing below, you acknowledge your agreement to the following:</p>
+            </div>
+
+            <div class="space-y-3 text-xs text-gray-700 leading-relaxed">
+                <div>
+                    <h3 class="font-bold text-gray-900 text-sm mb-1.5">Terms and Conditions</h3>
+                    <ol class="list-decimal pl-5 space-y-1.5">
+                        <li>I declare that the information I have given in this application form is true and correct to the best of my knowledge. I understand that JS PROPERTIES reserves the right to verify the correctness of the information provided. If such information is found to be false, inaccurate or misleading, acceptance of this application can be revoked and could lead to the cancellation of my lease agreement.</li>
+                        <li>I agree to pay a non-refundable admin fee of <strong>100%</strong> from the deposit in the event of this application being accepted by the Landlord.</li>
+                        <li>I understand that should my NSFAS/Bursary application be unsuccessful, my parent/guardian/sponsor (see Section 3 of application) will be liable for the full outstanding amount due for the year.</li>
+                    </ol>
+                </div>
+
+                <div class="pt-2">
+                    <h3 class="font-bold text-gray-900 text-sm mb-1.5">Consent to Process Personal Information</h3>
+                    <ol class="list-decimal pl-5 space-y-1.5">
+                        <li>I hereby consent to JS PRIVATE PROPERTY RESIDENCE, its duly authorized agent, Accountability and its data providers to process my personal information and conduct background verification checks including, but not limited to: credit, criminal, ID verification and consumer trace.</li>
+                        <li>I am aware that, for the purposes of criminal background checks, my fingerprints will be captured and stored for a reasonable period.</li>
+                        <li>I authorize the communication of the results of background checks to JS PRIVATE PROPERTY.</li>
+                        <li>I consent to the information and documents provided in this application being used for continued verification purposes for the duration of my engagement with JS PRIVATE PROPERTY.</li>
+                        <li>I understand that consideration of my application for accommodation is conditioned on the results of a reference check regarding my payment history.</li>
+                        <li>I am aware that in processing my information, JS PRIVATE PROPERTY may have access to personal information of mine that is sensitive, including information about criminal behavior and my credit history.</li>
+                        <li>I understand that consideration of my application for accommodation is conditioned on the results of a reference check regarding my payment history and conduct at previous place(s) of residence. I hereby authorize JS PRIVATE PROPERTY to investigate such payment history and conduct by contacting my former landlord(s) or the Student Landlord Forum. I further authorize JS PRIVATE PROPERTY to share results of such investigation with the Student Landlord Forum.</li>
+                        <li>I am aware that any information provided to JS PRIVATE PROPERTY will be disclosed to me upon request.</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+
+        <!-- DOCUMENT 3: HOUSE RULES -->
+        <div class="space-y-4">
+            <div class="border-b border-gray-200 pb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-blue-700">Document 3 of 3</span>
+                <h2 class="text-lg font-bold text-gray-900">House Rules &amp; Resident Agreement</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-gray-700 bg-gray-50 p-5 rounded-xl border border-gray-200 leading-relaxed">
+                <div class="space-y-2">
+                    <p><strong>1. Facilities &amp; Utilities:</strong> Switch off unused appliances &amp; stove main switch. Use water sparingly. No hot metal pots in fridge. No boiling eggs in microwave. Use bin bags; take trash out Sunday nights. Auto washing powder only; no wet clothes on machine. Fibre WiFi provided (no movie streaming during class hours). CPUT shuttle at central pickup.</p>
+                    <p><strong>2–5. Quiet Enjoyment, Conflict, Privacy &amp; Health:</strong> No loud music weekdays; weekends stop at 9:00 PM. Offenders pay to replace damaged housemate property. Landlord enters only for emergencies, repairs, inspections, or court orders.</p>
+                </div>
+                <div class="space-y-2">
+                    <p><strong>6–7. Cleaning &amp; Guests:</strong> Clean common areas, kitchen &amp; bathrooms after every use; vacuum/sweep bedrooms weekly. Max 2 guests; overnight guests require permission + <strong>R400/night</strong> fee; no opposite-gender visitors in bedrooms.</p>
+                    <p><strong>8–14. Zero Tolerance, Gadgets, Religion &amp; GBV:</strong> Strictly NO smoking, pets, alcohol, illegal drugs, or electric heaters. Respect all religious backgrounds and refrain from any form of Gender-Based Violence.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 15 Initials & Signatures Form -->
+        <form method="POST" id="lease-form" class="space-y-6 pt-2">
+            <input type="hidden" name="signature_data" id="signature_data">
+            <input type="hidden" name="witness_signature_data" id="witness_signature_data">
+
+            <div class="border border-blue-200 bg-blue-50/40 rounded-xl p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-gray-900">House Rules Section 15 — Tick to Initial Each Responsibility *</h2>
+                        <p class="text-xs text-gray-600">Confirm your initials below and tick all 7 statements to apply your initials.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="text-xs font-semibold text-gray-700">Your Initials:</label>
+                        <input type="text" name="initials" id="initials-input" value="{{ default_initials }}" maxlength="6" required
+                               oninput="updateInitialLabels(this.value)"
+                               class="w-20 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-center font-bold text-sm uppercase">
+                    </div>
+                </div>
+
+                <div class="divide-y divide-blue-100 text-sm">
+                    {% set responsibilities = [
+                        "I'm responsible for washing my dishes, pots and keeping the kitchen clean",
+                        "I'm responsible for always keeping the bathroom clean.",
+                        "I'm responsible for cleaning my room.",
+                        "Once a place is reserved, I'm liable for rent.",
+                        "No refunds can be claimed for time spent away from the house.",
+                        "No smoking in or around the house.",
+                        "I will respect my housemates and their property."
+                    ] %}
+                    {% for stmt in responsibilities %}
+                        <label class="py-3 flex items-center justify-between gap-4 cursor-pointer">
+                            <span class="text-gray-800 text-xs sm:text-sm">{{ stmt }}</span>
+                            <span class="flex items-center gap-2 shrink-0 bg-white px-3 py-1 rounded-lg border border-gray-200">
+                                <input type="checkbox" name="clause_initial" value="{{ loop.index }}" required class="rounded text-blue-700 focus:ring-blue-600">
+                                <span class="initial-preview font-bold text-xs text-blue-800">{{ default_initials }}</span>
+                                <span class="text-xs text-gray-400">(initial)</span>
+                            </span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Parties Summary -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm bg-gray-50 p-4 rounded-xl border border-gray-200">
+                <div>
+                    <span class="block text-xs text-gray-500">Landlord (Countersigns Next)</span>
+                    <strong class="text-gray-900">Juma Suddy</strong>
+                </div>
+                <div>
+                    <span class="block text-xs text-gray-500">Tenant / Lessee Name</span>
+                    <strong class="text-gray-900">{{ enquiry.student_name }}</strong>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Witness Full Name *</label>
+                    <input type="text" name="witness_name" required placeholder="e.g. Parent / Guardian Name"
+                           class="w-full px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-sm">
+                </div>
+            </div>
+
+            <!-- Dual Signature Pads: Tenant & Witness -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-sm font-semibold text-gray-800">1. Tenant / Lessee Signature *</label>
+                        <button type="button" id="clear-signature" class="text-xs text-red-600 hover:underline font-medium">
+                            Clear
+                        </button>
+                    </div>
+                    <canvas id="signature-pad" class="w-full h-36 rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 cursor-crosshair touch-none"></canvas>
+                    <p class="text-xs text-gray-400 mt-1">Student draws their signature above.</p>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-sm font-semibold text-gray-800">2. Witness Signature *</label>
+                        <button type="button" id="clear-witness-signature" class="text-xs text-red-600 hover:underline font-medium">
+                            Clear
+                        </button>
+                    </div>
+                    <canvas id="witness-signature-pad" class="w-full h-36 rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 cursor-crosshair touch-none"></canvas>
+                    <p class="text-xs text-gray-400 mt-1">Witness draws their signature above.</p>
+                </div>
+            </div>
+
+            <button type="submit"
+                    class="w-full py-3.5 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold transition shadow-sm">
+                Submit Tenant &amp; Witness Signatures
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/signature.js') }}"></script>
+<script>
+function updateInitialLabels(val) {
+    const clean = val.trim().toUpperCase() || "—";
+    document.querySelectorAll(".initial-preview").forEach(el => {
+        el.textContent = clean;
+    });
+}
+</script>
+{% endblock %}

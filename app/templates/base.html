@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}JS Residence{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen flex flex-col bg-gray-50 text-gray-900">
+
+    <!-- Top Navigation -->
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <!-- Brand Logo -->
+           <a href="{{ url_for('public.index') }}" class="flex items-center gap-3">
+    <img src="{{ url_for('static', filename='img/js_logo.png') }}"
+         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+         alt="JS Private Property"
+         class="h-16 w-auto object-contain">
+    <div style="display:none;" class="w-10 h-10 rounded-lg bg-slate-800 text-white items-center justify-center font-serif font-bold text-lg tracking-tight border-b-4 border-blue-600">
+        JS
+    </div>
+    <div class="leading-tight">
+        <span class="text-lg font-bold tracking-tight text-slate-900 block">JS PRIVATE PROPERTY</span>
+        <span class="text-[11px] font-medium text-slate-500 uppercase tracking-wider block">Student Accommodation</span>
+    </div>
+</a>
+
+            <!-- Main Links -->
+            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-gray-600">
+                <a href="{{ url_for('public.index') }}" class="hover:text-blue-700 transition">Home</a>
+                <a href="{{ url_for('public.browse') }}" class="hover:text-blue-700 transition">Browse</a>
+
+                {% if current_user.is_authenticated %}
+                    {% if current_user.is_admin %}
+                        <a href="{{ url_for('admin.my_properties') }}" class="hover:text-blue-700 transition font-semibold text-blue-700">My Properties</a>
+                        <a href="{{ url_for('admin.enquiries_inbox') }}" class="hover:text-blue-700 transition">Enquiries</a>
+                        <a href="{{ url_for('admin.tickets_board') }}" class="hover:text-blue-700 transition">Tickets</a>
+                    {% else %}
+                        <a href="{{ url_for('student.favorites') }}" class="hover:text-blue-700 transition">Favorites</a>
+                        <a href="{{ url_for('student.my_enquiries') }}" class="hover:text-blue-700 transition">My Enquiries</a>
+                        <a href="{{ url_for('student.my_tickets') }}" class="hover:text-blue-700 transition">Complaints & Repairs</a>
+                    {% endif %}
+                {% endif %}
+            </nav>
+
+            <!-- User Actions -->
+            <div class="flex items-center gap-4 text-sm">
+                {% if current_user.is_authenticated %}
+                    <span class="text-gray-700 font-medium hidden sm:inline">{{ current_user.full_name }}</span>
+                    <a href="{{ url_for('auth.logout') }}"
+                       class="px-3 py-1.5 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition">
+                        Logout
+                    </a>
+                {% else %}
+                    <a href="{{ url_for('auth.login') }}" class="text-gray-700 hover:text-green-700 font-medium">Log in</a>
+                    <a href="{{ url_for('auth.register') }}"
+                       class="px-4 py-2 rounded-lg bg-blue-700 text-white font-medium hover:bg-green-800 transition">
+                        Sign up
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 mt-4 space-y-2">
+                {% for category, message in messages %}
+                    <div class="p-3.5 rounded-lg text-sm font-medium border
+                        {% if category == 'error' %}bg-red-50 text-red-800 border-red-200
+                        {% elif category == 'success' %}bg-green-50 text-green-800 border-green-200
+                        {% else %}bg-blue-50 text-blue-800 border-blue-200{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <!-- Main Content -->
+    <main class="flex-1">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-gray-200 py-6 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-gray-500">
+            <div class="flex items-center gap-2 font-semibold text-gray-800">
+                <span class="w-6 h-6 rounded bg-green-700 text-white text-xs flex items-center justify-center">JS</span>
+                JS Residence
+            </div>
+            <p>Find your perfect student home.</p>
+        </div>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

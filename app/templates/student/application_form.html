@@ -1,0 +1,486 @@
+{% extends "base.html" %}
+{% block title %}Student Accommodation Application — JS Private Property{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <a href="{{ url_for('student.my_enquiries') }}" class="text-sm text-gray-500 hover:text-gray-800 inline-flex items-center gap-1 mb-4">
+        &larr; Back to My Enquiries
+    </a>
+
+    <form method="POST" enctype="multipart/form-data" class="space-y-8">
+        <!-- Header & POPIA Notice -->
+        <div class="bg-white rounded-2xl border border-gray-200 p-8 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-blue-700">JS Private Property</span>
+                    <h1 class="text-2xl font-bold text-gray-900 mt-0.5">Student Accommodation Application Form</h1>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-blue-50 text-blue-800 text-xs font-semibold">
+                    {{ enquiry.property_name }} • {{ enquiry.room_label }}
+                </span>
+            </div>
+
+            <div class="mt-4 p-4 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-600 space-y-2 leading-relaxed">
+                <p class="font-semibold text-gray-800">POPI Act Notice & Consent:</p>
+                <p>All personal information, as defined by the Protection of Personal Information Act 4 of 2013 (POPI Act), collected by JS Private Property Residence will be treated in a manner commensurate with the POPI Act and used solely to verify identity, process your tenant onboarding/lease, provide accommodation services, and verify payment/conduct history.</p>
+                <label class="flex items-start gap-2.5 pt-2 text-gray-900 font-medium cursor-pointer">
+                    <input type="checkbox" name="popia_consent" value="1" required class="mt-0.5 rounded border-gray-300 text-blue-700 focus:ring-blue-600">
+                    <span>I consent to JS Private Property collecting and processing my personal information in accordance with the POPI Act. *</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- SECTION 1: APPLICANT DETAILS -->
+        <div class="bg-white rounded-2xl border border-gray-200 p-8 shadow-sm space-y-5">
+            <h2 class="text-lg font-bold text-gray-900 border-b border-gray-100 pb-3">Section 1: Applicant Details</h2>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Title *</label>
+                    <select name="title" required class="w-full px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm">
+                        <option value="Mr">Mr</option>
+                        <option value="Ms">Ms</option>
+                        <option value="Miss">Miss</option>
+                        <option value="Mrs">Mrs</option>
+                        <option value="Mx">Mx</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-3">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Full Name *</label>
+                    <input type="text" name="full_name" value="{{ current_user.full_name }}" required
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Nationality *</label>
+                    <input type="text" name="nationality" value="South African" required
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">ID / Passport Number *</label>
+                    <input type="text" name="id_passport" required placeholder="13-digit SA ID or Passport"
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Gender *</label>
+                    <select name="gender" required class="w-full px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm">
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Home Address *</label>
+                    <textarea name="home_address" rows="3" required placeholder="Street, Suburb, City, Postal Code"
+                              class="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Postal Address (if different)</label>
+                    <textarea name="postal_address" rows="3" placeholder="Optional"
+                              class="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm"></textarea>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Mobile Number *</label>
+                    <input type="tel" name="mobile_number" value="{{ current_user.phone or '' }}" required
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">WhatsApp Number</label>
+                    <input type="tel" name="whatsapp_number" value="{{ current_user.phone or '' }}"
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Email *</label>
+                    <input type="email" name="email" value="{{ current_user.email }}" required
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 2: ACADEMIC DETAILS -->
+        <div class="bg-white rounded-2xl border border-gray-200 p-8 shadow-sm space-y-5">
+            <h2 class="text-lg font-bold text-gray-900 border-b border-gray-100 pb-3">Section 2: Academic Details</h2>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Academic Institution *</label>
+                    <select name="institution" required class="w-full px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm">
+                        <option value="CPUT">CPUT</option>
+                        <option value="UWC">UWC</option>
+                        <option value="Northlink College">Northlink College</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">If Other Institution, Specify</label>
+                    <input type="text" name="institution_other" placeholder="e.g. UCT / Stellenbosch"
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Student Number *</label>
+                    <input type="text" name="student_number" required
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Course of Study (Degree / Diploma) *</label>
+                    <input type="text" name="course_of_study" required placeholder="e.g. BEngTech Computer Engineering"
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Year of Study *</label>
+                    <select name="year_of_study" required class="w-full px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm">
+                        <option value="1st Year">1st Year</option>
+                        <option value="2nd Year">2nd Year</option>
+                        <option value="3rd Year">3rd Year</option>
+                        <option value="4th Year">4th Year</option>
+                        <option value="Postgraduate">Postgraduate</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">Did you apply for University Residence Accommodation? *</label>
+                <div class="flex gap-6 mt-1 text-sm">
+                    <label class="flex items-center gap-2"><input type="radio" name="applied_uni_res" value="Yes" required> Yes</label>
+                    <label class="flex items-center gap-2"><input type="radio" name="applied_uni_res" value="No" checked> No</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 3: PARENT / GUARDIAN / SPONSOR -->
+        <div class="bg-white rounded-2xl border border-gray-200 p-8 shadow-sm space-y-5">
+            <h2 class="text-lg font-bold text-gray-900 border-b border-gray-100 pb-3">Section 3: Parent / Guardian / Sponsor</h2>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Title *</label>
+                    <select name="sponsor_title" required class="w-full px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm">
+                        <option value="Mr">Mr</option>
+                        <option value="Mrs">Mrs</option>
+                        <option value="Ms">Ms</option>
+                        <option value="Dr">Dr</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Full Name *</label>
+                    <input type="text" name="sponsor_name" required class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Relation to Applicant *</label>
+                    <input type="text" name="sponsor_relation" required placeholder="e.g. Mother / Uncle"
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">ID / Passport Number *</label>
+                    <input type="text" name="sponsor_id" required class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Mobile Number *</label>
+                    <input type="tel" name="sponsor_mobile" required class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Email *</label>
+                    <input type="email" name="sponsor_email" required class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">Sponsor Home Address *</label>
+                <textarea name="sponsor_address" rows="2" required class="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm"></textarea>
+            </div>
+
+            <div class="pt-3 border-t border-gray-100">
+                <h3 class="text-sm font-semibold text-gray-800 mb-3">Sponsor Employment Details (Optional if Bursary-Funded)</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Employer / Company Name</label>
+                        <input type="text" name="employer_name" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Contact Person</label>
+                        <input type="text" name="employer_contact_person" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Contact Number</label>
+                        <input type="tel" name="employer_contact_number" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Method of Payment *</label>
+                    <select name="payment_method" required class="w-full px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm">
+                        <option value="EFT">EFT</option>
+                        <option value="Cash">Cash</option>
+                        <option value="Other">Other (NSFAS / Bursary Direct)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Payment Date *</label>
+                    <select name="payment_date" required class="w-full px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm">
+                        <option value="1st of every month">1st of every month</option>
+                        <option value="15th of every month">15th of every month</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 4 & 5: FEES MANAGEMENT & BURSARY -->
+        <div class="bg-white rounded-2xl border border-gray-200 p-8 shadow-sm space-y-5">
+            <h2 class="text-lg font-bold text-gray-900 border-b border-gray-100 pb-3">Section 4 & 5: Fees Management & Bursary Details</h2>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">Have you applied for a bursary / funding (e.g., NSFAS, Funza Lushaka)? *</label>
+                <div class="flex gap-6 mt-1 text-sm">
+                    <label class="flex items-center gap-2"><input type="radio" name="has_bursary" value="Yes" onchange="toggleSection('bursary-fields', true)" {% if enquiry.funding_type != 'Private' %}checked{% endif %}> Yes</label>
+                    <label class="flex items-center gap-2"><input type="radio" name="has_bursary" value="No" onchange="toggleSection('bursary-fields', false)" {% if enquiry.funding_type == 'Private' %}checked{% endif %}> No</label>
+                </div>
+            </div>
+
+            <div id="bursary-fields" class="space-y-4 pt-4 border-t border-gray-100 {% if enquiry.funding_type == 'Private' %}hidden{% endif %}">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Bursar / Funding Institution Name</label>
+                        <input type="text" name="bursar_name" value="{{ enquiry.funding_type if enquiry.funding_type != 'Private' else '' }}" placeholder="e.g. NSFAS"
+                               class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Application Tracking / Reference Number</label>
+                        <input type="text" name="tracking_number" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Status of Application</label>
+                        <select name="bursary_status" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
+                            <option value="Approved">Approved</option>
+                            <option value="Provisionally Approved">Provisionally Approved</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Bursar Contact Person Full Name</label>
+                        <input type="text" name="bursar_contact_name" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Bursar Mobile / Tel</label>
+                        <input type="tel" name="bursar_contact_mobile" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Bursar Contact Email</label>
+                        <input type="email" name="bursar_contact_email" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 6: PREVIOUS LANDLORD -->
+        <div class="bg-white rounded-2xl border border-gray-200 p-8 shadow-sm space-y-4">
+            <h2 class="text-lg font-bold text-gray-900 border-b border-gray-100 pb-3">Section 6: Previous Landlord (If Applicable)</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Full Name</label>
+                    <input type="text" name="prev_landlord_name" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Mobile / Telephone Number</label>
+                    <input type="tel" name="prev_landlord_mobile" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Email</label>
+                    <input type="email" name="prev_landlord_email" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 7 & 8: MEDICAL & CRIMINAL RECORD -->
+        <div class="bg-white rounded-2xl border border-gray-200 p-8 shadow-sm space-y-5">
+            <h2 class="text-lg font-bold text-gray-900 border-b border-gray-100 pb-3">Section 7 & 8: Medical & Declarations</h2>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">Do you have medical aid? *</label>
+                <div class="flex gap-6 mt-1 text-sm">
+                    <label class="flex items-center gap-2"><input type="radio" name="has_medical_aid" value="Yes" onchange="toggleSection('medical-fields', true)"> Yes</label>
+                    <label class="flex items-center gap-2"><input type="radio" name="has_medical_aid" value="No" onchange="toggleSection('medical-fields', false)" checked> No</label>
+                </div>
+            </div>
+
+            <div id="medical-fields" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-gray-100">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Name of Medical Aid</label>
+                    <input type="text" name="medical_aid_name" placeholder="e.g. GEMS / Discovery" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Main Member Name</label>
+                    <input type="text" name="main_member_name" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Membership Number</label>
+                    <input type="text" name="membership_number" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">List / Specify any illnesses and/or allergies *</label>
+                <input type="text" name="illnesses_allergies" required value="None"
+                       class="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm">
+            </div>
+
+            <div class="pt-3 border-t border-gray-100">
+                <label class="block text-xs font-semibold text-gray-700 mb-1">Have you ever been criminally charged? *</label>
+                <div class="flex gap-6 mt-1 text-sm">
+                    <label class="flex items-center gap-2"><input type="radio" name="criminally_charged" value="Yes" onchange="toggleSection('criminal-fields', true)"> Yes</label>
+                    <label class="flex items-center gap-2"><input type="radio" name="criminally_charged" value="No" onchange="toggleSection('criminal-fields', false)" checked> No</label>
+                </div>
+                <div id="criminal-fields" class="hidden mt-3">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Provide details of conviction/charge (nature, date, sentence)</label>
+                    <textarea name="charge_details" rows="2" class="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 9 & 10: ADDITIONAL CONTACTS & GENERAL -->
+        <div class="bg-white rounded-2xl border border-gray-200 p-8 shadow-sm space-y-5">
+            <h2 class="text-lg font-bold text-gray-900 border-b border-gray-100 pb-3">Section 9 & 10: Additional Contact Persons & General</h2>
+
+            <p class="text-xs font-semibold text-gray-600 uppercase">Additional Contact Person 1</p>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                <div><input type="text" name="contact1_name" required placeholder="Full Name *" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"></div>
+                <div><input type="text" name="contact1_relation" required placeholder="Relation (e.g. Mother) *" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"></div>
+                <div><input type="tel" name="contact1_mobile" required placeholder="Mobile Number *" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"></div>
+                <div><input type="email" name="contact1_email" placeholder="Email" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"></div>
+            </div>
+
+            <p class="text-xs font-semibold text-gray-600 uppercase pt-2">Additional Contact Person 2</p>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                <div><input type="text" name="contact2_name" required placeholder="Full Name *" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"></div>
+                <div><input type="text" name="contact2_relation" required placeholder="Relation (e.g. Grandmother) *" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"></div>
+                <div><input type="tel" name="contact2_mobile" required placeholder="Mobile Number *" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"></div>
+                <div><input type="email" name="contact2_email" placeholder="Email" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"></div>
+            </div>
+
+            <div class="pt-4 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Valid driver's license? *</label>
+                    <select name="drivers_license" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
+                        <option value="No">No</option>
+                        <option value="Yes">Yes</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Do you drink alcohol? *</label>
+                    <select name="drinks_alcohol" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
+                        <option value="No">No</option>
+                        <option value="Yes">Yes</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Do you smoke? *</label>
+                    <select name="smokes" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
+                        <option value="No">No</option>
+                        <option value="Yes">Yes</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 11: SUPPORTING DOCUMENTS (DIRECT FILE UPLOADS) -->
+        <div class="bg-white rounded-2xl border border-gray-200 p-8 shadow-sm space-y-5">
+            <div>
+                <h2 class="text-lg font-bold text-gray-900">Section 11: Supporting Documents</h2>
+                <p class="text-xs text-gray-500 mt-1">Upload clear PDF files or photos (JPG / PNG) for each applicable document below.</p>
+            </div>
+
+            <div class="overflow-x-auto border border-gray-200 rounded-xl">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead class="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-600">
+                        <tr>
+                            <th class="py-3 px-4">Document</th>
+                            <th class="py-3 px-4">Requirements</th>
+                            <th class="py-3 px-4">Upload File</th>
+                            <th class="py-3 px-4 text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 text-xs">
+                        {% set docs = [
+                            ("id_document", "Applicant's ID / Passport *", "If you have a Smart ID Card, include both front and back.", True),
+                            ("proof_of_address", "Proof of Address *", "Bank statement or municipal councillor's letter (< 3 months old) reflecting your name and home address.", True),
+                            ("recent_photo", "Recent Photo *", "Passport-style colour photo of full face & shoulders, looking directly at camera, no accessories.", True),
+                            ("proof_of_reg", "Proof of Registration", "Official registration letter at academic institution (if available).", False),
+                            ("academic_results", "Latest Academic Results", "Not applicable to 1st-year students.", False),
+                            ("student_card", "Student Card", "Front copy of student card (if available).", False),
+                            ("bursary_letter", "Confirmation of Bursary Letter", "Official bursary award confirmation letter (if applicable).", False),
+                            ("nsfas_screenshot", "Screenshot of NSFAS Status", "Clear screenshot of NSFAS application status portal (if applicable).", False)
+                        ] %}
+
+                        {% for field_name, doc_title, req_text, is_req in docs %}
+                            <tr>
+                                <td class="py-3.5 px-4 font-semibold text-gray-900 whitespace-nowrap">{{ doc_title }}</td>
+                                <td class="py-3.5 px-4 text-gray-600 max-w-xs">{{ req_text }}</td>
+                                <td class="py-3.5 px-4">
+                                    <input type="file" name="{{ field_name }}" accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                           {% if is_req %}required{% endif %}
+                                           onchange="markUploaded(this, 'badge-{{ field_name }}')"
+                                           class="text-xs text-gray-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                                </td>
+                                <td class="py-3.5 px-4 text-center">
+                                    <span id="badge-{{ field_name }}" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">
+                                        {{ 'Required' if is_req else 'Optional' }}
+                                    </span>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <button type="submit"
+                class="w-full py-3.5 px-6 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-base transition shadow-sm">
+            Submit Application & Proceed to Sign Lease
+        </button>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleSection(elementId, show) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    if (show) {
+        el.classList.remove("hidden");
+    } else {
+        el.classList.add("hidden");
+    }
+}
+
+function markUploaded(input, badgeId) {
+    const badge = document.getElementById(badgeId);
+    if (!badge) return;
+    if (input.files && input.files.length > 0) {
+        badge.textContent = "Uploaded ✓";
+        badge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800";
+    }
+}
+</script>
+{% endblock %}
