@@ -2,6 +2,7 @@ import os
 import ssl
 import pymysql
 from pymysql.cursors import DictCursor
+from flask_login import UserMixin
 
 
 def get_db_connection():
@@ -24,3 +25,42 @@ def get_db_connection():
         autocommit=True,
         **ssl_args,
     )
+
+
+class User(UserMixin):
+    def __init__(self, user_data=None, full_name=None, email=None, phone=None, is_admin=0, user_id=None):
+        if isinstance(user_data, dict):
+            self.id = user_data.get("user_id") or user_data.get("id")
+            self.user_id = self.id
+            self.full_name = user_data.get("full_name", "")
+            self.email = user_data.get("email", "")
+            self.phone = user_data.get("phone")
+            self.is_admin = bool(user_data.get("is_admin", 0))
+        else:
+            self.id = user_id if user_id is not None else user_data
+            self.user_id = self.id
+            self.full_name = full_name or ""
+            self.email = email or ""
+            if isinstance(phone, (bool, int)) and is_admin == 0:
+                self.is_admin = bool(phone)
+                self.phone = None
+            else:
+                self.phone = phone
+                self.is_admin = bool(is_admin)
+
+        self.role = "admin" if self.is_admin else "student"
+
+    @staticmethod
+    def get_by_id(user_id):
+        conn = get_db_connection()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT * FROM users WHERE user_id = %s", (user_id,))
+                row = cursor.fetchone()
+                return User(row) if row else None
+        finally:
+            conn.close()
+
+
+def get_user_by_id(user_id):
+    return User.get_by_id(user_id)
