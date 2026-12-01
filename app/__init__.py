@@ -1,9 +1,8 @@
-from flask import Flask
+import os
+from flask import Flask, url_for as flask_url_for
 from flask_login import LoginManager
 from app.config import Config
 from app.db import User
-
-
 
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
@@ -17,9 +16,12 @@ def load_user(user_id):
 
 def create_app():
     app = Flask(__name__)
-
-    
     app.config.from_object(Config)
+
+    upload_root = app.config.get("UPLOAD_FOLDER") or os.path.join(app.root_path, "static", "uploads")
+    app.config["UPLOAD_FOLDER"] = upload_root
+    for folder in ("documents", "leases", "properties"):
+        os.makedirs(os.path.join(upload_root, folder), exist_ok=True)
 
     login_manager.init_app(app)
 
@@ -33,18 +35,15 @@ def create_app():
     app.register_blueprint(student_bp)
     app.register_blueprint(admin_bp)
 
+    @app.context_processor
+    def override_url_for():
+        def smart_url_for(endpoint, **values):
+            if endpoint == "static":
+                filename = values.get("filename", "")
+                if isinstance(filename, str) and filename.startswith(("http://", "https://")):
+                    return filename
+            return flask_url_for(endpoint, **values)
 
-from flask import url_for as flask_url_for
+        return dict(url_for=smart_url_for)
 
-# Inside create_app(), right before returning app:
-@app.context_processor
-def override_url_for():
-    def smart_url_for(endpoint, **values):
-        if endpoint == "static":
-            filename = values.get("filename", "")
-            if isinstance(filename, str) and filename.startswith(("http://", "https://")):
-                return filename
-        return flask_url_for(endpoint, **values)
-
-    return dict(url_for=smart_url_for)
     return app
