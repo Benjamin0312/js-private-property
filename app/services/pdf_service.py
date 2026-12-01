@@ -18,7 +18,7 @@ from reportlab.platypus import (
     PageBreak,
     Image,
 )
-
+from app.services.storage_service import upload_local_file_to_cloudinary
 
 def _sig_image_or_placeholder(data_url, placeholder_text, body_style, width=135, height=38):
     if data_url and "," in data_url:
@@ -256,7 +256,8 @@ def generate_lease_agreement_pdf(enquiry_data, app_data, sig_bundle):
         onLaterPages=lambda c, d: _draw_js_header_and_footer(c, d),
     )
 
-    return f"uploads/leases/{filename}"
+    return upload_local_file_to_cloudinary(file_path, "leases", public_id=os.path.splitext(filename)[0])
+
 
 
 def generate_terms_declaration_pdf(enquiry_data, sig_bundle):
@@ -370,7 +371,8 @@ def generate_terms_declaration_pdf(enquiry_data, sig_bundle):
         onLaterPages=lambda c, d: _draw_js_header_and_footer(c, d),
     )
 
-    return f"uploads/leases/{filename}"
+    return upload_local_file_to_cloudinary(file_path, "leases", public_id=os.path.splitext(filename)[0])
+
 
 
 def generate_house_rules_pdf(enquiry_data, sig_bundle):
@@ -580,4 +582,4 @@ def generate_house_rules_pdf(enquiry_data, sig_bundle):
         onLaterPages=lambda c, d: _draw_js_header_and_footer(c, d, footer_initials),
     )
 
-    return f"uploads/leases/{filename}"
+    return upload_local_file_to_cloudinary(file_path, "leases", public_id=os.path.splitext(filename)[0])
