@@ -1,6 +1,7 @@
 import os
 import json
 import urllib.request
+import urllib.error
 from flask import render_template, redirect, url_for, request, flash, current_app
 from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
 from werkzeug.security import generate_password_hash
@@ -17,38 +18,69 @@ def _get_reset_serializer():
 
 
 def _send_password_reset_email(to_email, full_name, reset_url):
-    api_key = os.environ.get("RESEND_API_KEY")
-    sender = os.environ.get("MAIL_FROM", "JS Private Property <onboarding@resend.dev>")
+    html_body = f"""
+        <p>Hi {full_name},</p>
+        <p>We received a request to reset your <strong>JS Private Property</strong> password.</p>
+        <p><a href="{reset_url}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold;">Reset Password</a></p>
+        <p>This link expires in 30 minutes. If you did not request a reset, you can safely ignore this email.</p>
+    """
 
-    if not api_key:
-        # Local fallback when RESEND_API_KEY is not configured
+    brevo_key = os.environ.get("BREVO_API_KEY", "").strip()
+    sender_email = os.environ.get("MAIL_FROM_EMAIL", "").strip()
+    resend_key = os.environ.get("RESEND_API_KEY", "").strip()
+
+    try:
+        if brevo_key and sender_email:
+            payload = json.dumps({
+                "sender": {"name": "JS Private Property", "email": sender_email},
+                "to": [{"email": to_email, "name": full_name}],
+                "subject": "Reset Your JS Private Property Password",
+                "htmlContent": html_body,
+            }).encode("utf-8")
+
+            req = urllib.request.Request(
+                "https://api.brevo.com/v3/smtp/email",
+                data=payload,
+                headers={
+                    "api-key": brevo_key,
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "User-Agent": "JSPrivateProperty/1.0",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return resp.status in (200, 201, 202)
+
+        if resend_key:
+            sender = os.environ.get("MAIL_FROM", "JS Private Property <onboarding@resend.dev>").strip()
+            payload = json.dumps({
+                "from": sender,
+                "to": [to_email],
+                "subject": "Reset Your JS Private Property Password",
+                "html": html_body,
+            }).encode("utf-8")
+
+            req = urllib.request.Request(
+                "https://api.resend.com/emails",
+                data=payload,
+                headers={
+                    "Authorization": f"Bearer {resend_key}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "JSPrivateProperty/1.0",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return resp.status in (200, 201)
+
         print(f"[PASSWORD RESET LINK for {to_email}]: {reset_url}")
         return False
 
-    payload = json.dumps({
-        "from": sender,
-        "to": [to_email],
-        "subject": "Reset Your JS Private Property Password",
-        "html": f"""
-            <p>Hi {full_name},</p>
-            <p>We received a request to reset your <strong>JS Private Property</strong> password.</p>
-            <p><a href="{reset_url}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold;">Reset Password</a></p>
-            <p>This link expires in 30 minutes. If you did not request a reset, you can safely ignore this email.</p>
-        """,
-    }).encode("utf-8")
-
-    req = urllib.request.Request(
-        "https://api.resend.com/emails",
-        data=payload,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        return resp.status in (200, 201)
-
+    except urllib.error.HTTPError as e:
+        error_details = e.read().decode("utf-8", errors="ignore")
+        current_app.logger.error(f"Email API HTTP {e.code}: {error_details}")
+        return False
 
 @auth_bp.route("/forgot-password", methods=["GET", "POST"])
 def forgot_password():
