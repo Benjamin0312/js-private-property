@@ -100,7 +100,8 @@ def property_detail(property_id):
                 (property_id,),
             )
             rooms = cursor.fetchall()
-
+            total_bed_spaces = sum(int(r.get("capacity") or 1) for r in rooms)
+            available_bed_spaces = sum(int(r.get("capacity") or 1) for r in rooms if r.get("is_available"))
             cursor.execute(
                 "SELECT * FROM property_media WHERE property_id = %s ORDER BY created_at DESC",
                 (property_id,),

@@ -22,10 +22,12 @@ def admin_required(f):
     return decorated
 
 
-def _sync_property_price_range(cursor, property_id):
+def _sync_property_stats(cursor, property_id):
     cursor.execute(
         """
-        SELECT MIN(monthly_rent) AS min_p, MAX(monthly_rent) AS max_p
+        SELECT MIN(monthly_rent) AS min_p,
+               MAX(monthly_rent) AS max_p,
+               COALESCE(SUM(capacity), 0) AS total_beds
         FROM rooms
         WHERE property_id = %s
         """,
@@ -35,10 +37,12 @@ def _sync_property_price_range(cursor, property_id):
     cursor.execute(
         """
         UPDATE properties
-        SET min_price = %s, max_price = %s
+        SET min_price = %s,
+            max_price = %s,
+            max_occupancy = GREATEST(%s, 1)
         WHERE property_id = %s
         """,
-        (stats["min_p"], stats["max_p"], property_id),
+        (stats["min_p"], stats["max_p"], stats["total_beds"], property_id),
     )
 
 
@@ -53,7 +57,8 @@ def my_properties():
                 SELECT p.*,
                        COUNT(r.room_id) AS total_rooms,
                        SUM(CASE WHEN r.is_available = 1 THEN 1 ELSE 0 END) AS available_rooms,
-                       COALESCE(SUM(r.capacity), 0) AS configured_beds
+                       COALESCE(SUM(r.capacity), 0) AS configured_beds,
+                       COALESCE(SUM(CASE WHEN r.is_available = 1 THEN r.capacity ELSE 0 END), 0) AS available_beds
                 FROM properties p
                 LEFT JOIN rooms r ON p.property_id = r.property_id
                 GROUP BY p.property_id
@@ -205,7 +210,7 @@ def manage_rooms(property_id):
                         """,
                         (property_id, room_label, room_type, capacity, float(monthly_rent), float(deposit_amount)),
                     )
-                    _sync_property_price_range(cursor, property_id)
+                    _sync_property_stats(cursor, property_id)
                     flash(f"Added {room_label}.", "success")
                     return redirect(url_for("admin.manage_rooms", property_id=property_id))
 
@@ -219,6 +224,7 @@ def manage_rooms(property_id):
             media_items = cursor.fetchall()
 
             total_bed_spaces = sum(int(r.get("capacity") or 1) for r in rooms)
+            available_bed_spaces = sum(int(r.get("capacity") or 1) for r in rooms if r.get("is_available"))
     finally:
         conn.close()
 
@@ -228,6 +234,7 @@ def manage_rooms(property_id):
         rooms=rooms,
         media_items=media_items,
         total_bed_spaces=total_bed_spaces,
+        available_bed_spaces=available_bed_spaces,
     )
 
 
@@ -283,7 +290,7 @@ def edit_room(room_id):
                 """,
                 (room_label, room_type, capacity, float(monthly_rent), float(deposit_amount), room_id),
             )
-            _sync_property_price_range(cursor, room["property_id"])
+            _sync_property_stats(cursor, room["property_id"])
 
         flash(f"{room_label} updated successfully.", "success")
         return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
@@ -317,7 +324,7 @@ def delete_room(room_id):
                 return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
 
             cursor.execute("DELETE FROM rooms WHERE room_id = %s", (room_id,))
-            _sync_property_price_range(cursor, room["property_id"])
+            _sync_property_stats(cursor, room["property_id"])
 
         flash(f"{room['room_label']} deleted.", "success")
         return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))

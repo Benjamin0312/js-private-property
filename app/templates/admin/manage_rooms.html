@@ -13,8 +13,8 @@
         </div>
         <div class="self-start sm:self-end">
             <span class="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-bold
-                {{ 'bg-amber-100 text-amber-800' if total_bed_spaces > (prop.max_occupancy or 1) else 'bg-blue-50 text-blue-800' }}">
-                House Occupancy: {{ total_bed_spaces }} / {{ prop.max_occupancy or 1 }} Bed Spaces
+                {{ 'bg-red-100 text-red-800' if available_bed_spaces == 0 and total_bed_spaces > 0 else 'bg-emerald-50 text-emerald-800' }}">
+                Available Bed Spaces: {{ available_bed_spaces }} / {{ total_bed_spaces }}
             </span>
         </div>
     </div>
@@ -385,4 +385,3 @@
     });
 </script>
 {% endblock %}
-int 
