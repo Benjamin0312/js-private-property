@@ -438,3 +438,120 @@ def update_ticket(ticket_id):
         conn.close()
 
     return redirect(url_for("admin.tickets_board"))
+
+    def _sync_property_price_range(cursor, property_id):
+    cursor.execute(
+        """
+        SELECT MIN(monthly_rent) AS min_p, MAX(monthly_rent) AS max_p
+        FROM rooms
+        WHERE property_id = %s
+        """,
+        (property_id,),
+    )
+    stats = cursor.fetchone()
+    cursor.execute(
+        """
+        UPDATE properties
+        SET min_price = %s, max_price = %s
+        WHERE property_id = %s
+        """,
+        (stats["min_p"], stats["max_p"], property_id),
+    )
+
+
+@admin_bp.route("/rooms/<int:room_id>/edit", methods=["POST"])
+@login_required
+def edit_room(room_id):
+    if not current_user.is_admin:
+        flash("Admin access required.", "error")
+        return redirect(url_for("public.browse"))
+
+    room_label = request.form.get("room_label", "").strip()
+    room_type = request.form.get("room_type", "Single").strip()
+    monthly_rent = request.form.get("monthly_rent", "").strip()
+    deposit_amount = request.form.get("deposit_amount", "0").strip() or "0"
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT r.room_id, r.property_id
+                FROM rooms r
+                JOIN properties p ON r.property_id = p.property_id
+                WHERE r.room_id = %s AND p.admin_id = %s
+                """,
+                (room_id, current_user.id),
+            )
+            room = cursor.fetchone()
+            if not room:
+                flash("Room not found or permission denied.", "error")
+                return redirect(url_for("admin.my_properties"))
+
+            if not room_label or not monthly_rent:
+                flash("Room label and monthly rent are required.", "error")
+                return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
+
+            cursor.execute(
+                """
+                UPDATE rooms
+                SET room_label = %s,
+                    room_type = %s,
+                    monthly_rent = %s,
+                    deposit_amount = %s
+                WHERE room_id = %s
+                """,
+                (room_label, room_type, float(monthly_rent), float(deposit_amount), room_id),
+            )
+            _sync_property_price_range(cursor, room["property_id"])
+
+        flash(f"{room_label} updated successfully.", "success")
+        return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
+    finally:
+        conn.close()
+
+
+@admin_bp.route("/rooms/<int:room_id>/delete", methods=["POST"])
+@login_required
+def delete_room(room_id):
+    if not current_user.is_admin:
+        flash("Admin access required.", "error")
+        return redirect(url_for("public.browse"))
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT r.room_id, r.room_label, r.property_id
+                FROM rooms r
+                JOIN properties p ON r.property_id = p.property_id
+                WHERE r.room_id = %s AND p.admin_id = %s
+                """,
+                (room_id, current_user.id),
+            )
+            room = cursor.fetchone()
+            if not room:
+                flash("Room not found or permission denied.", "error")
+                return redirect(url_for("admin.my_properties"))
+
+            cursor.execute("SELECT COUNT(*) AS cnt FROM enquiries WHERE room_id = %s", (room_id,))
+            enquiry_count = cursor.fetchone()["cnt"]
+
+            cursor.execute("SELECT COUNT(*) AS cnt FROM tickets WHERE room_id = %s", (room_id,))
+            ticket_count = cursor.fetchone()["cnt"]
+
+            if enquiry_count > 0 or ticket_count > 0:
+                flash(
+                    f"Cannot delete {room['room_label']} because it is linked to existing student enquiries or maintenance tickets. Mark it as Occupied instead.",
+                    "error",
+                )
+                return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
+
+            cursor.execute("DELETE FROM rooms WHERE room_id = %s", (room_id,))
+            _sync_property_price_range(cursor, room["property_id"])
+
+        flash(f"{room['room_label']} deleted.", "success")
+        return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
+    finally:
+        conn.close()
