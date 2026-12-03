@@ -163,7 +163,7 @@ def generate_lease_agreement_pdf(enquiry_data, app_data, sig_bundle):
     clauses = [
         ("1. LEASE", "The Landlord hereby lets to the Tenant who hereby rents a room or room sharing, together with fixed improvements, on the terms and conditions set out hereinafter."),
         ("2. LEASE PERIOD", "The Lease is for a fixed term period. The lease shall commence on <b>01 February 2026</b> and terminate on <b>30 November 2026</b>, unless terminated earlier in accordance with the provisions of this Lease."),
-        ("3. RENTAL", f"3.1 The rent shall be <b>R5200</b> per month for the 2026 academic year or for the period as stipulated in clause 2.<br/>"
+        ("3. RENTAL", f"3.1 The rent shall be <b>R0.01</b> per month for the 2026 academic year or for the period as stipulated in clause 2.<br/>"
          "3.2 All non-funded Tenants are eligible for a discount. Should the Tenant acquire funding via Bursary or Financial Aid scheme during the lease period, the aforementioned discount is forfeited and the Tenant shall be liable for the amount as stipulated in clause 3.1.<br/>"
          "3.3 Arrangements can be made to pay the amount in clause 3.1 in instalments. The instalments must be paid in advance on the 1st day of every month.<br/>"
          "3.4 A pro-rata payment of <b>R 350.00</b> per day will be due and payable by Tenants who take occupancy of the leased premises outside of the aforementioned lease period. The pro-rata payments are payable in advance.<br/>"
@@ -319,7 +319,7 @@ def generate_terms_declaration_pdf(enquiry_data, sig_bundle):
     story.append(Spacer(1, 6))
     story.append(Paragraph("Consent to Process Personal Information", sub_heading))
     consent_clauses = [
-        "1. I hereby consent to JS PRIVATE PROPERTY RESIDENCE, its duly authorized agent, Accountability and its data providers to process my personal information and conduct background verification checks including, but not limited to: credit, criminal, ID verification and consumer trace.",
+        "1. I hereby consent to JS PRIVATE PROPERTY, its duly authorized agent, Accountability and its data providers to process my personal information and conduct background verification checks including, but not limited to: credit, criminal, ID verification and consumer trace.",
         "2. I am aware that, for the purposes of criminal background checks, my fingerprints will be captured and stored for a reasonable period.",
         "3. I authorize the communication of the results of background checks to JS PRIVATE PROPERTY.",
         "4. I consent to the information and documents provided in this application being used for continued verification purposes for the duration of my engagement with JS PRIVATE PROPERTY.",
