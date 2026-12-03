@@ -144,6 +144,62 @@ def add_property():
     return render_template("admin/add_property.html")
 
 
+@admin_bp.route("/properties/<int:property_id>/cover", methods=["POST"])
+@admin_required
+def update_cover_photo(property_id):
+    cover_file = request.files.get("cover_photo")
+    if not cover_file or not cover_file.filename:
+        flash("Please select an image file for the cover photo.", "error")
+        return redirect(url_for("admin.manage_rooms", property_id=property_id))
+
+    new_cover_url = save_uploaded_file(cover_file, "properties")
+    if not new_cover_url:
+        flash("Could not upload the selected image. Please try again.", "error")
+        return redirect(url_for("admin.manage_rooms", property_id=property_id))
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "UPDATE properties SET main_image_path = %s WHERE property_id = %s",
+                (new_cover_url, property_id),
+            )
+        flash("Cover photo updated successfully.", "success")
+    finally:
+        conn.close()
+
+    return redirect(url_for("admin.manage_rooms", property_id=property_id))
+
+
+@admin_bp.route("/media/<int:media_id>/set-cover", methods=["POST"])
+@admin_required
+def set_media_as_cover(media_id):
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT property_id, media_type, file_path FROM property_media WHERE media_id = %s",
+                (media_id,),
+            )
+            item = cursor.fetchone()
+            if not item:
+                flash("Media item not found.", "error")
+                return redirect(url_for("admin.my_properties"))
+
+            if item["media_type"] != "image":
+                flash("Only photos can be set as the property cover photo.", "error")
+                return redirect(url_for("admin.manage_rooms", property_id=item["property_id"]))
+
+            cursor.execute(
+                "UPDATE properties SET main_image_path = %s WHERE property_id = %s",
+                (item["file_path"], item["property_id"]),
+            )
+            flash("Cover photo updated from gallery.", "success")
+            return redirect(url_for("admin.manage_rooms", property_id=item["property_id"]))
+    finally:
+        conn.close()
+
+
 @admin_bp.route("/properties/<int:property_id>/delete", methods=["POST"])
 @admin_required
 def delete_property(property_id):
