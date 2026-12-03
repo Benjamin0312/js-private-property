@@ -9,6 +9,8 @@ from app.services.pdf_service import generate_lease_agreement_pdf, generate_hous
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
+VIDEO_EXTENSIONS = (".mp4", ".mov", ".webm", ".avi", ".mkv")
+
 
 def admin_required(f):
     @wraps(f)
@@ -18,6 +20,26 @@ def admin_required(f):
             abort(403)
         return f(*args, **kwargs)
     return decorated
+
+
+def _sync_property_price_range(cursor, property_id):
+    cursor.execute(
+        """
+        SELECT MIN(monthly_rent) AS min_p, MAX(monthly_rent) AS max_p
+        FROM rooms
+        WHERE property_id = %s
+        """,
+        (property_id,),
+    )
+    stats = cursor.fetchone()
+    cursor.execute(
+        """
+        UPDATE properties
+        SET min_price = %s, max_price = %s
+        WHERE property_id = %s
+        """,
+        (stats["min_p"], stats["max_p"], property_id),
+    )
 
 
 @admin_bp.route("/properties")
@@ -30,7 +52,8 @@ def my_properties():
                 """
                 SELECT p.*,
                        COUNT(r.room_id) AS total_rooms,
-                       SUM(CASE WHEN r.is_available = 1 THEN 1 ELSE 0 END) AS available_rooms
+                       SUM(CASE WHEN r.is_available = 1 THEN 1 ELSE 0 END) AS available_rooms,
+                       COALESCE(SUM(r.capacity), 0) AS configured_beds
                 FROM properties p
                 LEFT JOIN rooms r ON p.property_id = r.property_id
                 GROUP BY p.property_id
@@ -49,9 +72,6 @@ def my_properties():
 @admin_bp.route("/properties/add", methods=["GET", "POST"])
 @admin_required
 def add_property():
-
-    max_occupancy = int(request.form.get("max_occupancy") or 1)
-    
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         address = request.form.get("address", "").strip()
@@ -60,6 +80,7 @@ def add_property():
         status = request.form.get("status", "Active")
         min_price = request.form.get("min_price") or None
         max_price = request.form.get("max_price") or None
+        max_occupancy = int(request.form.get("max_occupancy") or 1)
         description = request.form.get("description", "").strip()
         amenities_raw = request.form.get("amenities_json", "[]")
 
@@ -78,8 +99,8 @@ def add_property():
                 cursor.execute(
                     """
                     INSERT INTO properties
-                        (admin_id, name, address, city, property_type, status, min_price, max_price, main_image_path, description, amenities)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        (admin_id, name, address, city, property_type, status, min_price, max_price, max_occupancy, main_image_path, description, amenities)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         current_user.id,
@@ -90,12 +111,26 @@ def add_property():
                         status,
                         min_price,
                         max_price,
+                        max_occupancy,
                         image_path,
                         description,
                         amenities_raw,
                     ),
                 )
                 new_property_id = cursor.lastrowid
+
+                for media_file in request.files.getlist("gallery_files"):
+                    if media_file and media_file.filename:
+                        saved_url = save_uploaded_file(media_file, "properties")
+                        if saved_url:
+                            m_type = "video" if media_file.filename.lower().endswith(VIDEO_EXTENSIONS) else "image"
+                            cursor.execute(
+                                """
+                                INSERT INTO property_media (property_id, media_type, file_path, caption)
+                                VALUES (%s, %s, %s, %s)
+                                """,
+                                (new_property_id, m_type, saved_url, "Property Tour"),
+                            )
         finally:
             conn.close()
 
@@ -128,6 +163,7 @@ def delete_property(property_id):
                 """,
                 (property_id,),
             )
+            cursor.execute("DELETE FROM property_media WHERE property_id = %s", (property_id,))
             cursor.execute("DELETE FROM tickets WHERE property_id = %s", (property_id,))
             cursor.execute("DELETE FROM enquiries WHERE property_id = %s", (property_id,))
             cursor.execute("DELETE FROM rooms WHERE property_id = %s", (property_id,))
@@ -153,29 +189,46 @@ def manage_rooms(property_id):
 
             if request.method == "POST":
                 room_label = request.form.get("room_label", "").strip()
-                room_type = request.form.get("room_type", "Single")
-                monthly_rent = request.form.get("monthly_rent")
-                deposit_amount = request.form.get("deposit_amount") or 0
+                room_type = request.form.get("room_type", "Single").strip()
+                raw_capacity = int(request.form.get("capacity") or 1)
+                capacity = max(2, raw_capacity) if room_type == "Sharing" else 1
+                monthly_rent = request.form.get("monthly_rent", "").strip()
+                deposit_amount = request.form.get("deposit_amount", "0").strip() or "0"
 
                 if not room_label or not monthly_rent:
                     flash("Room label and monthly rent are required.", "error")
                 else:
                     cursor.execute(
                         """
-                        INSERT INTO rooms (property_id, room_label, room_type, monthly_rent, deposit_amount, is_available)
-                        VALUES (%s, %s, %s, %s, %s, 1)
+                        INSERT INTO rooms (property_id, room_label, room_type, capacity, monthly_rent, deposit_amount, is_available)
+                        VALUES (%s, %s, %s, %s, %s, %s, 1)
                         """,
-                        (property_id, room_label, room_type, monthly_rent, deposit_amount),
+                        (property_id, room_label, room_type, capacity, float(monthly_rent), float(deposit_amount)),
                     )
+                    _sync_property_price_range(cursor, property_id)
                     flash(f"Added {room_label}.", "success")
                     return redirect(url_for("admin.manage_rooms", property_id=property_id))
 
             cursor.execute("SELECT * FROM rooms WHERE property_id = %s ORDER BY room_label ASC", (property_id,))
             rooms = cursor.fetchall()
+
+            cursor.execute(
+                "SELECT * FROM property_media WHERE property_id = %s ORDER BY created_at DESC",
+                (property_id,),
+            )
+            media_items = cursor.fetchall()
+
+            total_bed_spaces = sum(int(r.get("capacity") or 1) for r in rooms)
     finally:
         conn.close()
 
-    return render_template("admin/manage_rooms.html", prop=prop, rooms=rooms)
+    return render_template(
+        "admin/manage_rooms.html",
+        prop=prop,
+        rooms=rooms,
+        media_items=media_items,
+        total_bed_spaces=total_bed_spaces,
+    )
 
 
 @admin_bp.route("/rooms/<int:room_id>/toggle", methods=["POST"])
@@ -195,6 +248,134 @@ def toggle_room(room_id):
     return redirect(url_for("admin.my_properties"))
 
 
+@admin_bp.route("/rooms/<int:room_id>/edit", methods=["POST"])
+@admin_required
+def edit_room(room_id):
+    room_label = request.form.get("room_label", "").strip()
+    room_type = request.form.get("room_type", "Single").strip()
+    raw_capacity = int(request.form.get("capacity") or 1)
+    capacity = max(2, raw_capacity) if room_type == "Sharing" else 1
+    monthly_rent = request.form.get("monthly_rent", "").strip()
+    deposit_amount = request.form.get("deposit_amount", "0").strip() or "0"
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT room_id, property_id FROM rooms WHERE room_id = %s", (room_id,))
+            room = cursor.fetchone()
+            if not room:
+                flash("Room not found.", "error")
+                return redirect(url_for("admin.my_properties"))
+
+            if not room_label or not monthly_rent:
+                flash("Room label and monthly rent are required.", "error")
+                return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
+
+            cursor.execute(
+                """
+                UPDATE rooms
+                SET room_label = %s,
+                    room_type = %s,
+                    capacity = %s,
+                    monthly_rent = %s,
+                    deposit_amount = %s
+                WHERE room_id = %s
+                """,
+                (room_label, room_type, capacity, float(monthly_rent), float(deposit_amount), room_id),
+            )
+            _sync_property_price_range(cursor, room["property_id"])
+
+        flash(f"{room_label} updated successfully.", "success")
+        return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
+    finally:
+        conn.close()
+
+
+@admin_bp.route("/rooms/<int:room_id>/delete", methods=["POST"])
+@admin_required
+def delete_room(room_id):
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT room_id, room_label, property_id FROM rooms WHERE room_id = %s", (room_id,))
+            room = cursor.fetchone()
+            if not room:
+                flash("Room not found.", "error")
+                return redirect(url_for("admin.my_properties"))
+
+            cursor.execute("SELECT COUNT(*) AS cnt FROM enquiries WHERE room_id = %s", (room_id,))
+            enquiry_count = cursor.fetchone()["cnt"]
+
+            cursor.execute("SELECT COUNT(*) AS cnt FROM tickets WHERE room_id = %s", (room_id,))
+            ticket_count = cursor.fetchone()["cnt"]
+
+            if enquiry_count > 0 or ticket_count > 0:
+                flash(
+                    f"Cannot delete {room['room_label']} because it is linked to existing student enquiries or maintenance tickets. Mark it as Occupied instead.",
+                    "error",
+                )
+                return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
+
+            cursor.execute("DELETE FROM rooms WHERE room_id = %s", (room_id,))
+            _sync_property_price_range(cursor, room["property_id"])
+
+        flash(f"{room['room_label']} deleted.", "success")
+        return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
+    finally:
+        conn.close()
+
+
+@admin_bp.route("/properties/<int:property_id>/media", methods=["POST"])
+@admin_required
+def upload_property_media(property_id):
+    caption = request.form.get("caption", "").strip() or "Property Media"
+    files = request.files.getlist("media_files")
+
+    if not files or all(not f.filename for f in files):
+        flash("Please select at least one image or video clip.", "error")
+        return redirect(url_for("admin.manage_rooms", property_id=property_id))
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            uploaded_count = 0
+            for f in files:
+                if f and f.filename:
+                    saved_url = save_uploaded_file(f, "properties")
+                    if saved_url:
+                        media_type = "video" if f.filename.lower().endswith(VIDEO_EXTENSIONS) else "image"
+                        cursor.execute(
+                            """
+                            INSERT INTO property_media (property_id, media_type, file_path, caption)
+                            VALUES (%s, %s, %s, %s)
+                            """,
+                            (property_id, media_type, saved_url, caption),
+                        )
+                        uploaded_count += 1
+        flash(f"Uploaded {uploaded_count} media file(s) to property gallery.", "success")
+    finally:
+        conn.close()
+
+    return redirect(url_for("admin.manage_rooms", property_id=property_id))
+
+
+@admin_bp.route("/media/<int:media_id>/delete", methods=["POST"])
+@admin_required
+def delete_property_media(media_id):
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT property_id FROM property_media WHERE media_id = %s", (media_id,))
+            item = cursor.fetchone()
+            if item:
+                cursor.execute("DELETE FROM property_media WHERE media_id = %s", (media_id,))
+                flash("Media item removed.", "success")
+                return redirect(url_for("admin.manage_rooms", property_id=item["property_id"]))
+    finally:
+        conn.close()
+    return redirect(url_for("admin.my_properties"))
+
+
 @admin_bp.route("/enquiries")
 @admin_required
 def enquiries_inbox():
@@ -204,7 +385,7 @@ def enquiries_inbox():
             cursor.execute(
                 """
                 SELECT e.*, u.full_name AS student_name, u.email AS student_email, u.phone AS student_phone,
-                       p.name AS property_name, r.room_label
+                       p.name AS property_name, r.room_label, r.room_type, r.capacity AS room_capacity
                 FROM enquiries e
                 JOIN users u ON e.student_id = u.user_id
                 JOIN properties p ON e.property_id = p.property_id
@@ -214,7 +395,15 @@ def enquiries_inbox():
             )
             enquiries = cursor.fetchall()
 
-            cursor.execute("SELECT * FROM rooms WHERE is_available = 1 ORDER BY room_label ASC")
+            cursor.execute(
+                """
+                SELECT r.*, p.name AS property_name
+                FROM rooms r
+                JOIN properties p ON r.property_id = p.property_id
+                WHERE r.is_available = 1
+                ORDER BY p.name ASC, r.room_label ASC
+                """
+            )
             available_rooms = cursor.fetchall()
     finally:
         conn.close()
@@ -246,6 +435,7 @@ def enquiries_inbox():
         enquiries=enquiries,
         grouped_enquiries=grouped_enquiries,
         rooms_by_prop=rooms_by_prop,
+        available_rooms=available_rooms,
         awaiting_landlord_count=awaiting_landlord_count,
     )
 
@@ -261,16 +451,22 @@ def handle_enquiry(enquiry_id):
         with conn.cursor() as cursor:
             if action == "approve":
                 if not assigned_room_id:
-                    flash("Please select a specific room before approving.", "error")
+                    flash("Please select a building and room before approving.", "error")
                     return redirect(url_for("admin.enquiries_inbox"))
+
+                cursor.execute("SELECT property_id FROM rooms WHERE room_id = %s", (assigned_room_id,))
+                chosen_room = cursor.fetchone()
+                target_property_id = chosen_room["property_id"] if chosen_room else None
 
                 cursor.execute(
                     """
                     UPDATE enquiries
-                    SET status = 'Application Open', room_id = %s
+                    SET status = 'Application Open',
+                        room_id = %s,
+                        property_id = COALESCE(%s, property_id)
                     WHERE enquiry_id = %s
                     """,
-                    (assigned_room_id, enquiry_id),
+                    (assigned_room_id, target_property_id, enquiry_id),
                 )
                 flash("Enquiry accepted! The student can now complete the application form.", "success")
             elif action == "decline":
@@ -291,7 +487,7 @@ def view_application(enquiry_id):
             cursor.execute(
                 """
                 SELECT e.*, u.full_name AS student_name, u.email AS student_email,
-                       p.name AS property_name, r.room_label, r.room_type, r.monthly_rent,
+                       p.name AS property_name, r.room_label, r.room_type, r.capacity, r.monthly_rent,
                        sa.*
                 FROM enquiries e
                 JOIN users u ON e.student_id = u.user_id
@@ -324,7 +520,7 @@ def landlord_sign(enquiry_id):
                 """
                 SELECT e.*, u.full_name AS student_name, u.email AS student_email, u.phone AS student_phone,
                        p.name AS property_name, p.address, p.city,
-                       r.room_label, r.room_type, r.monthly_rent,
+                       r.room_label, r.room_type, r.capacity, r.monthly_rent,
                        sa.form_data
                 FROM enquiries e
                 JOIN users u ON e.student_id = u.user_id
@@ -441,103 +637,3 @@ def update_ticket(ticket_id):
         conn.close()
 
     return redirect(url_for("admin.tickets_board"))
-
-
-def _sync_property_price_range(cursor, property_id):
-    cursor.execute(
-        """
-        SELECT MIN(monthly_rent) AS min_p, MAX(monthly_rent) AS max_p
-        FROM rooms
-        WHERE property_id = %s
-        """,
-        (property_id,),
-    )
-    stats = cursor.fetchone()
-    cursor.execute(
-        """
-        UPDATE properties
-        SET min_price = %s, max_price = %s
-        WHERE property_id = %s
-        """,
-        (stats["min_p"], stats["max_p"], property_id),
-    )
-
-
-@admin_bp.route("/rooms/<int:room_id>/edit", methods=["POST"])
-@admin_required
-def edit_room(room_id):
-    room_label = request.form.get("room_label", "").strip()
-    room_type = request.form.get("room_type", "Single").strip()
-    monthly_rent = request.form.get("monthly_rent", "").strip()
-    deposit_amount = request.form.get("deposit_amount", "0").strip() or "0"
-
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute(
-                "SELECT room_id, property_id FROM rooms WHERE room_id = %s",
-                (room_id,),
-            )
-            room = cursor.fetchone()
-            if not room:
-                flash("Room not found.", "error")
-                return redirect(url_for("admin.my_properties"))
-
-            if not room_label or not monthly_rent:
-                flash("Room label and monthly rent are required.", "error")
-                return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
-
-            cursor.execute(
-                """
-                UPDATE rooms
-                SET room_label = %s,
-                    room_type = %s,
-                    monthly_rent = %s,
-                    deposit_amount = %s
-                WHERE room_id = %s
-                """,
-                (room_label, room_type, float(monthly_rent), float(deposit_amount), room_id),
-            )
-            _sync_property_price_range(cursor, room["property_id"])
-
-        flash(f"{room_label} updated successfully.", "success")
-        return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
-    finally:
-        conn.close()
-
-
-@admin_bp.route("/rooms/<int:room_id>/delete", methods=["POST"])
-@admin_required
-def delete_room(room_id):
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute(
-                "SELECT room_id, room_label, property_id FROM rooms WHERE room_id = %s",
-                (room_id,),
-            )
-            room = cursor.fetchone()
-            if not room:
-                flash("Room not found.", "error")
-                return redirect(url_for("admin.my_properties"))
-
-            cursor.execute("SELECT COUNT(*) AS cnt FROM enquiries WHERE room_id = %s", (room_id,))
-            enquiry_count = cursor.fetchone()["cnt"]
-
-            cursor.execute("SELECT COUNT(*) AS cnt FROM tickets WHERE room_id = %s", (room_id,))
-            ticket_count = cursor.fetchone()["cnt"]
-
-            if enquiry_count > 0 or ticket_count > 0:
-                flash(
-                    f"Cannot delete {room['room_label']} because it is linked to existing student enquiries or maintenance tickets. Mark it as Occupied instead.",
-                    "error",
-                )
-                return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
-
-            cursor.execute("DELETE FROM rooms WHERE room_id = %s", (room_id,))
-            _sync_property_price_range(cursor, room["property_id"])
-
-        flash(f"{room['room_label']} deleted.", "success")
-        return redirect(url_for("admin.manage_rooms", property_id=room["property_id"]))
-    finally:
-        conn.close()
