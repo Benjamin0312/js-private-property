@@ -79,7 +79,6 @@ def my_properties():
 def add_property():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
-        address = request.form.get("address", "").strip()
         city = request.form.get("city", "").strip()
         property_type = request.form.get("property_type", "Apartment")
         status = request.form.get("status", "Active")
@@ -94,8 +93,8 @@ def add_property():
         if not image_path:
             image_path = request.form.get("main_image_url", "").strip() or None
 
-        if not name or not address or not city:
-            flash("Property Name, Address, and City are required.", "error")
+        if not name or not city:
+            flash("Property Name and Suburb / City are required.", "error")
             return render_template("admin/add_property.html")
 
         conn = get_db_connection()
@@ -110,7 +109,7 @@ def add_property():
                     (
                         current_user.id,
                         name,
-                        address,
+                        "",
                         city,
                         property_type,
                         status,
