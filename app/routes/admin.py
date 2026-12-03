@@ -144,6 +144,41 @@ def add_property():
     return render_template("admin/add_property.html")
 
 
+@admin_bp.route("/properties/<int:property_id>/edit", methods=["POST"])
+@admin_required
+def edit_property(property_id):
+    name = request.form.get("name", "").strip()
+    city = request.form.get("city", "").strip()
+    property_type = request.form.get("property_type", "Apartment").strip()
+    status = request.form.get("status", "Active").strip()
+    description = request.form.get("description", "").strip()
+
+    if not name or not city:
+        flash("Property Name and Suburb / City are required.", "error")
+        return redirect(url_for("admin.manage_rooms", property_id=property_id))
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE properties
+                SET name = %s,
+                    city = %s,
+                    property_type = %s,
+                    status = %s,
+                    description = %s
+                WHERE property_id = %s
+                """,
+                (name, city, property_type, status, description, property_id),
+            )
+        flash(f"Property updated to '{name}'.", "success")
+    finally:
+        conn.close()
+
+    return redirect(url_for("admin.manage_rooms", property_id=property_id))
+
+
 @admin_bp.route("/properties/<int:property_id>/cover", methods=["POST"])
 @admin_required
 def update_cover_photo(property_id):
