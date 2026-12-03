@@ -7,6 +7,12 @@ from app.db import get_db_connection
 from app.services.storage_service import save_uploaded_file
 from app.services.pdf_service import generate_lease_agreement_pdf, generate_house_rules_pdf
 
+from app.services.pdf_service import (
+    generate_lease_agreement_pdf,
+    generate_house_rules_pdf,
+    DEFAULT_TEMPLATES,
+    ensure_document_templates_table,
+)
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 VIDEO_EXTENSIONS = (".mp4", ".mov", ".webm", ".avi", ".mkv")
@@ -734,3 +740,181 @@ def update_ticket(ticket_id):
         conn.close()
 
     return redirect(url_for("admin.tickets_board"))
+
+    DEFAULT_TEMPLATES = {
+    "lease": {
+        "title": "Student Accommodation Lease Agreement",
+        "content_html": """
+            <h2>STUDENT ACCOMMODATION LEASE AGREEMENT</h2>
+            <p>Entered into between <strong>JS Private Property</strong> (Landlord: Juma Suddy) and <strong>{{ student_name }}</strong> (ID/Passport: {{ id_number }}).</p>
+            <h3>1. Premises &amp; Room Allocation</h3>
+            <p>The Landlord lets to the Tenant <strong>{{ room_label }}</strong> ({{ room_type }}) at <strong>{{ property_name }}</strong>, located in {{ city }}.</p>
+            <h3>2. Lease Period &amp; Move-In</h3>
+            <p>Commencement / Move-In Date: <strong>{{ move_in_date }}</strong>. Funding Method: <strong>{{ funding_type }}</strong>.</p>
+            <h3>3. Rental &amp; Deposit</h3>
+            <ul>
+                <li>Monthly Rental: <strong>{{ monthly_rent }}</strong> payable in advance on or before the 1st of each month.</li>
+                <li>Security Deposit: <strong>{{ deposit_amount }}</strong> payable prior to occupation.</li>
+            </ul>
+            <h3>4. General Terms</h3>
+            <p>The Tenant agrees to abide by all JS Private Property House Rules, keep the room in clean condition, and report maintenance issues promptly via the student portal.</p>
+        """,
+    },
+    "rules": {
+        "title": "JS Private Property — Student House Rules",
+        "content_html": """
+            <h2>STUDENT RESIDENCE HOUSE RULES</h2>
+            <p>Applicable to <strong>{{ student_name }}</strong> &bull; Building: <strong>{{ property_name }}</strong> ({{ room_label }}).</p>
+            <h3>1. Quiet Hours &amp; Conduct</h3>
+            <ul>
+                <li>Quiet hours apply from <strong>22:00 to 07:00</strong> daily to respect studying residents.</li>
+                <li>No loud music, parties, or disruptive behaviour on the premises.</li>
+            </ul>
+            <h3>2. Visitors &amp; Security</h3>
+            <ul>
+                <li>All visitors must sign in and vacate the premises by <strong>21:00</strong>.</li>
+                <li>Overnight guests are strictly prohibited without prior written consent from management.</li>
+                <li>External gates and doors must remain locked at all times.</li>
+            </ul>
+            <h3>3. Cleanliness &amp; Appliances</h3>
+            <ul>
+                <li>Students must clean kitchenware and shared spaces immediately after use.</li>
+                <li>High-wattage personal heaters or unauthorized appliances are not permitted without approval.</li>
+            </ul>
+        """,
+    },
+}
+
+
+def _ensure_document_templates_table(cursor):
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS document_templates (
+            template_key VARCHAR(50) PRIMARY KEY,
+            title VARCHAR(255) NOT NULL,
+            content_html LONGTEXT NOT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )
+        """
+    )
+    for key, data in DEFAULT_TEMPLATES.items():
+        cursor.execute(
+            """
+            INSERT IGNORE INTO document_templates (template_key, title, content_html)
+            VALUES (%s, %s, %s)
+            """,
+            (key, data["title"], data["content_html"].strip()),
+        )
+
+
+@admin_bp.route("/document-templates", methods=["GET", "POST"])
+@admin_required
+def edit_document_templates():
+    active_doc = request.args.get("doc", "lease")
+    if active_doc not in DEFAULT_TEMPLATES:
+        active_doc = "lease"
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            _ensure_document_templates_table(cursor)
+
+            if request.method == "POST":
+                doc_key = request.form.get("doc_key", "lease")
+                content_html = request.form.get("content_html", "").strip()
+                if doc_key in DEFAULT_TEMPLATES and content_html:
+                    cursor.execute(
+                        "UPDATE document_templates SET content_html = %s WHERE template_key = %s",
+                        (content_html, doc_key),
+                    )
+                    flash("Document template saved! Future PDFs will use your updated content.", "success")
+                return redirect(url_for("admin.edit_document_templates", doc=doc_key))
+
+            cursor.execute("SELECT * FROM document_templates WHERE template_key = %s", (active_doc,))
+            template = cursor.fetchone()
+    finally:
+        conn.close()
+
+    return render_template(
+        "admin/edit_templates.html",
+        template=template,
+        active_doc=active_doc,
+    )
+
+
+@admin_bp.route("/document-templates/<doc_key>/reset", methods=["POST"])
+@admin_required
+def reset_document_template(doc_key):
+    if doc_key not in DEFAULT_TEMPLATES:
+        abort(404)
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            _ensure_document_templates_table(cursor)
+            default_item = DEFAULT_TEMPLATES[doc_key]
+            cursor.execute(
+                "UPDATE document_templates SET title = %s, content_html = %s WHERE template_key = %s",
+                (default_item["title"], default_item["content_html"].strip(), doc_key),
+            )
+        flash("Template reset to default wording.", "info")
+    finally:
+        conn.close()
+
+    return redirect(url_for("admin.edit_document_templates", doc=doc_key))
+
+@admin_bp.route("/document-templates", methods=["GET", "POST"])
+@admin_required
+def edit_document_templates():
+    active_doc = request.args.get("doc", "lease")
+    if active_doc not in DEFAULT_TEMPLATES:
+        active_doc = "lease"
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            ensure_document_templates_table(cursor)
+
+            if request.method == "POST":
+                doc_key = request.form.get("doc_key", "lease")
+                content_html = request.form.get("content_html", "").strip()
+                if doc_key in DEFAULT_TEMPLATES and content_html:
+                    cursor.execute(
+                        "UPDATE document_templates SET content_html = %s WHERE template_key = %s",
+                        (content_html, doc_key),
+                    )
+                    flash("Document template saved! Future PDFs will use your updated wording.", "success")
+                return redirect(url_for("admin.edit_document_templates", doc=doc_key))
+
+            cursor.execute("SELECT * FROM document_templates WHERE template_key = %s", (active_doc,))
+            template = cursor.fetchone()
+    finally:
+        conn.close()
+
+    return render_template(
+        "admin/edit_templates.html",
+        template=template,
+        active_doc=active_doc,
+    )
+
+
+@admin_bp.route("/document-templates/<doc_key>/reset", methods=["POST"])
+@admin_required
+def reset_document_template(doc_key):
+    if doc_key not in DEFAULT_TEMPLATES:
+        abort(404)
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            ensure_document_templates_table(cursor)
+            default_item = DEFAULT_TEMPLATES[doc_key]
+            cursor.execute(
+                "UPDATE document_templates SET title = %s, content_html = %s WHERE template_key = %s",
+                (default_item["title"], default_item["content_html"].strip(), doc_key),
+            )
+        flash("Template reset to default wording.", "info")
+    finally:
+        conn.close()
+
+    return redirect(url_for("admin.edit_document_templates", doc=doc_key))

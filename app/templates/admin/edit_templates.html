@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Document Templates — JS Private Property{% endblock %}
+
+{% block content %}
+<link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet">
+
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6">
+    <div>
+        <a href="{{ url_for('admin.my_properties') }}" class="text-sm text-gray-500 hover:text-gray-800 inline-flex items-center gap-1 mb-2">
+            &larr; Back to Admin Dashboard
+        </a>
+        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900">PDF Document Editor</h1>
+        <p class="text-xs sm:text-sm text-gray-500 mt-1">
+            Edit any wording, fee, or clause below like a Word document. Click a Smart Tag button to auto-insert student or room details.
+        </p>
+    </div>
+
+    <!-- Document Selector Tabs -->
+    <div class="flex flex-wrap gap-2 border-b border-gray-200 pb-3">
+        <a href="{{ url_for('admin.edit_document_templates', doc='lease') }}"
+           class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition
+           {{ 'bg-blue-700 text-white' if active_doc == 'lease' else 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50' }}">
+            1. Lease Agreement
+        </a>
+        <a href="{{ url_for('admin.edit_document_templates', doc='terms') }}"
+           class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition
+           {{ 'bg-blue-700 text-white' if active_doc == 'terms' else 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50' }}">
+            2. Terms &amp; Declaration
+        </a>
+        <a href="{{ url_for('admin.edit_document_templates', doc='rules') }}"
+           class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition
+           {{ 'bg-blue-700 text-white' if active_doc == 'rules' else 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50' }}">
+            3. House Rules
+        </a>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <h2 class="text-base font-bold text-gray-900">{{ template.title }}</h2>
+                {% if template.updated_at %}
+                    <p class="text-[11px] text-gray-400">Last updated: {{ template.updated_at }}</p>
+                {% endif %}
+            </div>
+
+            <form method="POST"
+                  action="{{ url_for('admin.reset_document_template', doc_key=active_doc) }}"
+                  onsubmit="return confirm('Reset this document back to the original default wording?');">
+                <button type="submit"
+                        class="px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold text-gray-600 hover:bg-gray-100 transition">
+                    Reset to Default
+                </button>
+            </form>
+        </div>
+
+        <!-- One-Click Smart Tag Toolbar -->
+        <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-100 space-y-2">
+            <span class="block text-xs font-bold text-blue-900">
+                Insert Smart Tag (auto-fills per student when PDF is generated):
+            </span>
+            <div class="flex flex-wrap gap-1.5">
+                {% set tags = [
+                    ("Student Full Name", "{{ student_name }}"),
+                    ("ID / Passport No.", "{{ id_number }}"),
+                    ("Home / Domicile Address", "{{ domicile_address }}"),
+                    ("Student Email", "{{ student_email }}"),
+                    ("Student Phone", "{{ student_phone }}"),
+                    ("Institution", "{{ institution }}"),
+                    ("Student Number", "{{ student_number }}"),
+                    ("Property Name", "{{ property_name }}"),
+                    ("Suburb / City", "{{ city }}"),
+                    ("Room Label", "{{ room_label }}"),
+                    ("Room Type", "{{ room_type }}"),
+                    ("Monthly Rent", "{{ monthly_rent }}"),
+                    ("Deposit Amount", "{{ deposit_amount }}"),
+                    ("Move-In Date", "{{ move_in_date }}"),
+                    ("Funding Type", "{{ funding_type }}"),
+                    ("Today's Date", "{{ current_date }}")
+                ] %}
+                {% for label, token in tags %}
+                    <button type="button"
+                            onclick="insertTag('{{ token }}')"
+                            class="px-2.5 py-1 rounded-lg bg-white border border-blue-200 hover:bg-blue-700 hover:text-white text-blue-800 text-xs font-semibold transition">
+                        + {{ label }}
+                    </button>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Word-Like Rich Text Editor -->
+        <form method="POST" id="template-editor-form" class="space-y-4">
+            <input type="hidden" name="doc_key" value="{{ active_doc }}">
+            <input type="hidden" name="content_html" id="content_html">
+
+            <div class="rounded-xl overflow-hidden border border-gray-300">
+                <div id="quill-editor" class="min-h-[450px] text-sm bg-white">
+                    {{ template.content_html | safe }}
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
+                <p class="text-xs text-gray-500">
+                    Header logo, watermark, initials, and signature blocks are attached automatically.
+                </p>
+                <button type="submit"
+                        class="px-6 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition">
+                    Save {{ template.title }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+<script>
+    const quill = new Quill('#quill-editor', {
+        theme: 'snow',
+        modules: {
+            toolbar: [
+                [{ 'header': [2, 3, false] }],
+                ['bold', 'italic', 'underline'],
+                [{ 'list': 'ordered' }, { 'list': 'bullet' }],
+                ['clean']
+            ]
+        }
+    });
+
+    function insertTag(token) {
+        quill.focus();
+        const range = quill.getSelection(true);
+        const index = range ? range.index : quill.getLength();
+        quill.insertText(index, token + ' ');
+        quill.setSelection(index + token.length + 1);
+    }
+
+    document.getElementById('template-editor-form').addEventListener('submit', function () {
+        document.getElementById('content_html').value = quill.root.innerHTML;
+    });
+</script>
+{% endblock %}

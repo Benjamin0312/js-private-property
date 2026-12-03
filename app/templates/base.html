@@ -28,7 +28,7 @@
                 </a>
 
                 <!-- Desktop Navigation Links -->
-                <div class="hidden md:flex items-center gap-6 text-sm font-medium text-gray-700">
+                <div class="hidden md:flex items-center gap-5 text-sm font-medium text-gray-700">
                     <a href="/" class="hover:text-blue-700 transition">Home</a>
                     <a href="{{ url_for('public.browse') }}" class="hover:text-blue-700 transition">Browse</a>
 
@@ -37,6 +37,7 @@
                             <a href="{{ url_for('admin.my_properties') }}" class="hover:text-blue-700 transition">My Properties</a>
                             <a href="{{ url_for('admin.enquiries_inbox') }}" class="hover:text-blue-700 transition">Enquiries</a>
                             <a href="{{ url_for('admin.tickets_board') }}" class="hover:text-blue-700 transition">Tickets</a>
+                            <a href="{{ url_for('admin.edit_document_templates') }}" class="hover:text-blue-700 transition">Document Templates</a>
                         {% else %}
                             <a href="{{ url_for('student.my_enquiries') }}" class="hover:text-blue-700 transition">My Enquiries</a>
                             <a href="{{ url_for('student.my_tickets') }}" class="hover:text-blue-700 transition">Maintenance</a>
@@ -79,6 +80,7 @@
                         <a href="{{ url_for('admin.my_properties') }}" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-gray-800 hover:bg-blue-50 hover:text-blue-700">My Properties</a>
                         <a href="{{ url_for('admin.enquiries_inbox') }}" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-gray-800 hover:bg-blue-50 hover:text-blue-700">Enquiries Inbox</a>
                         <a href="{{ url_for('admin.tickets_board') }}" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-gray-800 hover:bg-blue-50 hover:text-blue-700">Maintenance Tickets</a>
+                        <a href="{{ url_for('admin.edit_document_templates') }}" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-gray-800 hover:bg-blue-50 hover:text-blue-700">Document Templates</a>
                     </div>
                 {% else %}
                     <div class="pt-1 pb-1 border-t border-gray-100">
