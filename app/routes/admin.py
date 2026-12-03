@@ -49,6 +49,9 @@ def my_properties():
 @admin_bp.route("/properties/add", methods=["GET", "POST"])
 @admin_required
 def add_property():
+
+    max_occupancy = int(request.form.get("max_occupancy") or 1)
+    
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         address = request.form.get("address", "").strip()

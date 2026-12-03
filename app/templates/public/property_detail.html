@@ -1,128 +1,192 @@
 {% extends "base.html" %}
-{% block title %}{{ prop.name }} — JS Residence{% endblock %}
+{% block title %}{{ prop.name }} — JS Private Property{% endblock %}
 
 {% block content %}
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-    <a href="{{ url_for('public.browse') }}" class="text-sm text-gray-500 hover:text-gray-800 inline-flex items-center gap-1 mb-4">
-        &larr; Back to Browse
-    </a>
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-8">
+    <div>
+        <a href="{{ url_for('public.browse') }}" class="text-sm text-gray-500 hover:text-gray-800 inline-flex items-center gap-1 mb-3">
+            &larr; Back to All Properties
+        </a>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <!-- Left: Property Info & Rooms -->
-        <div class="lg:col-span-2 space-y-6">
-            <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
-                <div class="h-72 bg-gray-100">
-                    {% if prop.main_image_path %}
-                        {% if prop.main_image_path.startswith('http') %}
-                            <img src="{{ prop.main_image_path }}" alt="{{ prop.name }}" class="w-full h-full object-cover">
-                        {% else %}
-                            <img src="{{ url_for('static', filename=prop.main_image_path) }}" alt="{{ prop.name }}" class="w-full h-full object-cover">
-                        {% endif %}
-                    {% endif %}
+        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+            <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                        {{ prop.property_type }}
+                    </span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-xs font-bold">
+                        Max House Occupancy: {{ prop.max_occupancy or 1 }} Bed Spaces
+                    </span>
                 </div>
-                <div class="p-6">
-                    <div class="text-xs font-semibold text-blue-700 uppercase">{{ prop.property_type }} • {{ prop.city }}</div>
-                    <h1 class="text-3xl font-bold text-gray-900 mt-1">{{ prop.name }}</h1>
-                    <p class="text-sm text-gray-500 mt-1">{{ prop.address }}</p>
-
-                    {% if prop.description %}
-                        <p class="text-gray-700 mt-4 text-sm leading-relaxed">{{ prop.description }}</p>
-                    {% endif %}
-
-                    {% if prop.amenities_list %}
-                        <div class="mt-6 pt-5 border-t border-gray-100">
-                            <h3 class="text-sm font-semibold text-gray-900 mb-3">Included Amenities</h3>
-                            <div class="flex flex-wrap gap-2">
-                                {% for item in prop.amenities_list %}
-                                    <span class="px-3 py-1 rounded-full bg-blue-50 text-blue-800 text-xs font-medium">{{ item }}</span>
-                                {% endfor %}
-                            </div>
-                        </div>
-                    {% endif %}
-                </div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">{{ prop.name }}</h1>
+                <p class="text-xs sm:text-sm text-gray-600 mt-1">{{ prop.address }}, {{ prop.city }}</p>
             </div>
 
-            <!-- Rooms Table -->
-            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-                <h2 class="text-lg font-bold text-gray-900 mb-4">Available Rooms</h2>
-                <div class="divide-y divide-gray-100">
-                    {% for room in rooms %}
-                        <div class="py-3.5 flex items-center justify-between">
-                            <div>
-                                <div class="font-semibold text-gray-900">{{ room.room_label }} <span class="text-xs font-normal text-gray-500">({{ room.room_type }})</span></div>
-                                <div class="text-xs text-gray-500">Deposit: R{{ room.deposit_amount }}</div>
-                            </div>
-                            <div class="text-right">
-                                <div class="font-bold text-gray-900">R{{ room.monthly_rent }}/mo</div>
-                                {% if room.is_available %}
-                                    <span class="text-xs font-semibold text-green-700">Available</span>
-                                {% else %}
-                                    <span class="text-xs font-semibold text-red-600">Occupied</span>
-                                {% endif %}
-                            </div>
-                        </div>
-                    {% else %}
-                        <p class="text-sm text-gray-500">No rooms listed yet.</p>
-                    {% endfor %}
+            {% if prop.min_price %}
+                <div class="sm:text-right">
+                    <span class="block text-xs text-gray-500">Monthly Rental From</span>
+                    <strong class="text-2xl font-extrabold text-emerald-700">R{{ prop.min_price }}</strong>
                 </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Cover Photo -->
+    {% if prop.main_image_path %}
+        <div class="rounded-2xl overflow-hidden border border-gray-200 bg-gray-100 shadow-sm">
+            <img src="{{ url_for('static', filename=prop.main_image_path) }}" alt="{{ prop.name }}"
+                 class="w-full h-64 sm:h-96 object-cover">
+        </div>
+    {% endif %}
+
+    <!-- Photos & Video Clips Gallery (Rooms, Kitchen, Lounge) -->
+    {% if media_items %}
+        <div class="space-y-3">
+            <h2 class="text-lg font-bold text-gray-900">Property Photos &amp; Video Clips</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {% for item in media_items %}
+                    <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
+                        {% if item.media_type == 'video' %}
+                            <video src="{{ url_for('static', filename=item.file_path) }}" controls preload="metadata" playsinline
+                                   class="w-full h-52 object-cover bg-black"></video>
+                        {% else %}
+                            <img src="{{ url_for('static', filename=item.file_path) }}" alt="{{ item.caption }}"
+                                 class="w-full h-52 object-cover">
+                        {% endif %}
+                        <div class="px-4 py-2.5 text-xs font-semibold text-gray-800 flex items-center justify-between">
+                            <span>{{ item.caption }}</span>
+                            {% if item.media_type == 'video' %}
+                                <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px]">Video Clip</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Left 2 Columns: Description, Amenities & Available Rooms -->
+        <div class="lg:col-span-2 space-y-6">
+            {% if prop.description %}
+                <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-2">
+                    <h2 class="text-base font-bold text-gray-900">About This Residence</h2>
+                    <p class="text-sm text-gray-600 leading-relaxed whitespace-pre-line">{{ prop.description }}</p>
+                </div>
+            {% endif %}
+
+            {% if prop.amenities_list %}
+                <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-3">
+                    <h2 class="text-base font-bold text-gray-900">Included Amenities</h2>
+                    <div class="flex flex-wrap gap-2">
+                        {% for amenity in prop.amenities_list %}
+                            <span class="px-3 py-1.5 rounded-xl bg-gray-100 text-gray-800 text-xs font-semibold">
+                                &#10003; {{ amenity }}
+                            </span>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Rooms Breakdown -->
+            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
+                <h2 class="text-base font-bold text-gray-900">Rooms &amp; Bed Spaces</h2>
+                {% if rooms %}
+                    <div class="space-y-3">
+                        {% for room in rooms %}
+                            <div class="p-4 rounded-xl border border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <h3 class="text-sm font-bold text-gray-900">{{ room.room_label }}</h3>
+                                        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold
+                                            {{ 'bg-emerald-100 text-emerald-800' if room.is_available else 'bg-red-100 text-red-800' }}">
+                                            {{ 'Available' if room.is_available else 'Occupied' }}
+                                        </span>
+                                    </div>
+                                    <p class="text-xs text-gray-500 mt-0.5">
+                                        {{ room.room_type }}
+                                        {% if room.room_type == 'Sharing' %}
+                                            &bull; <strong>{{ room.capacity or 2 }} Sharing ({{ room.capacity or 2 }} Students)</strong>
+                                        {% else %}
+                                            &bull; 1 Student
+                                        {% endif %}
+                                        &bull; Deposit: R{{ room.deposit_amount }}
+                                    </p>
+                                </div>
+                                <div class="sm:text-right">
+                                    <strong class="text-base font-extrabold text-gray-900">R{{ room.monthly_rent }}</strong>
+                                    <span class="text-xs text-gray-500">/ month</span>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-xs text-gray-500">Room details are being updated.</p>
+                {% endif %}
             </div>
         </div>
 
-        <!-- Right: Send Accommodation Enquiry Form -->
+        <!-- Right Column: Student Enquiry Form -->
         <div>
-            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm sticky top-24">
-                <h2 class="text-xl font-bold text-gray-900">Send an Enquiry</h2>
-                <p class="text-xs text-gray-500 mt-1">Apply for a room and track approval online.</p>
+            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4 sticky top-20">
+                <h2 class="text-lg font-bold text-gray-900">Apply / Enquire Now</h2>
+                <p class="text-xs text-gray-500">Submit an enquiry to reserve a bed space and unlock your online lease application.</p>
 
                 {% if current_user.is_authenticated %}
                     {% if current_user.is_admin %}
-                        <div class="mt-4 p-4 rounded-xl bg-amber-50 text-amber-800 text-xs">
-                            You are logged in as an Admin. Log in with a student account to test submitting an enquiry.
+                        <div class="p-3 rounded-xl bg-blue-50 text-blue-800 text-xs font-medium">
+                            You are logged in as Landlord/Admin.
                         </div>
                     {% else %}
-                        <form method="POST" action="{{ url_for('student.create_enquiry', property_id=prop.property_id) }}" class="mt-5 space-y-4">
+                        <form method="POST" action="{{ url_for('public.submit_enquiry', property_id=prop.property_id) }}" class="space-y-3.5">
                             <div>
-                                <label class="block text-xs font-semibold text-gray-700 mb-1">Preferred Room</label>
-                                <select name="room_id" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
-                                    <option value="">Any available room</option>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Preferred Room (Optional)</label>
+                                <select name="room_id" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-xs">
+                                    <option value="">Any Available Room</option>
                                     {% for room in rooms if room.is_available %}
-                                        <option value="{{ room.room_id }}">{{ room.room_label }} ({{ room.room_type }} — R{{ room.monthly_rent }}/mo)</option>
+                                        <option value="{{ room.room_id }}">
+                                            {{ room.room_label }} — {{ room.room_type }}{% if room.room_type == 'Sharing' %} ({{ room.capacity or 2 }} Sharing){% endif %} (R{{ room.monthly_rent }}/m)
+                                        </option>
                                     {% endfor %}
                                 </select>
                             </div>
 
                             <div>
-                                <label class="block text-xs font-semibold text-gray-700 mb-1">Funding Type</label>
-                                <select name="funding_type" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
-                                    <option value="Private">Private / Self-Funded</option>
-                                    <option value="NSFAS">NSFAS</option>
-                                    <option value="Bursary">Bursary / Sponsor</option>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Funding Type *</label>
+                                <select name="funding_type" required class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-xs">
+                                    <option value="NSFAS">NSFAS Bursary</option>
+                                    <option value="External Bursary">External Bursary / Sponsor</option>
+                                    <option value="Private / Self-Funded">Private / Parent Funded</option>
                                 </select>
                             </div>
 
                             <div>
-                                <label class="block text-xs font-semibold text-gray-700 mb-1">Expected Move-In Date</label>
-                                <input type="date" name="move_in_date" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Expected Move-In Date *</label>
+                                <input type="date" name="move_in_date" required
+                                       class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs">
                             </div>
 
                             <div>
-                                <label class="block text-xs font-semibold text-gray-700 mb-1">Message / Student Details</label>
-                                <textarea name="message" rows="3" placeholder="Mention your institution, year of study, or any questions..."
-                                          class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"></textarea>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Notes / Institution</label>
+                                <textarea name="message" rows="3" placeholder="e.g. Studying at CPUT / UCT, looking for 2-sharing..."
+                                          class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"></textarea>
                             </div>
 
                             <button type="submit"
-                                    class="w-full py-2.5 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm transition">
+                                    class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition">
                                 Submit Enquiry
                             </button>
                         </form>
                     {% endif %}
                 {% else %}
-                    <div class="mt-5 space-y-3">
-                        <p class="text-sm text-gray-600">Create a free student account or log in to send your enquiry.</p>
+                    <div class="space-y-2.5 pt-2">
                         <a href="{{ url_for('auth.login') }}"
-                           class="block w-full text-center py-2.5 px-4 rounded-xl bg-blue-700 text-white font-semibold text-sm hover:bg-blue-800 transition">
-                            Log In to Enquire
+                           class="block w-full text-center py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition">
+                            Login to Enquire
+                        </a>
+                        <a href="{{ url_for('auth.register') }}"
+                           class="block w-full text-center py-2.5 rounded-xl border border-gray-300 text-gray-800 text-sm font-semibold hover:bg-gray-50 transition">
+                            Create Student Account
                         </a>
                     </div>
                 {% endif %}
