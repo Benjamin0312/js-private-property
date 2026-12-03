@@ -439,7 +439,8 @@ def update_ticket(ticket_id):
 
     return redirect(url_for("admin.tickets_board"))
 
-    def _sync_property_price_range(cursor, property_id):
+
+def _sync_property_price_range(cursor, property_id):
     cursor.execute(
         """
         SELECT MIN(monthly_rent) AS min_p, MAX(monthly_rent) AS max_p
@@ -460,12 +461,8 @@ def update_ticket(ticket_id):
 
 
 @admin_bp.route("/rooms/<int:room_id>/edit", methods=["POST"])
-@login_required
+@admin_required
 def edit_room(room_id):
-    if not current_user.is_admin:
-        flash("Admin access required.", "error")
-        return redirect(url_for("public.browse"))
-
     room_label = request.form.get("room_label", "").strip()
     room_type = request.form.get("room_type", "Single").strip()
     monthly_rent = request.form.get("monthly_rent", "").strip()
@@ -475,17 +472,12 @@ def edit_room(room_id):
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                """
-                SELECT r.room_id, r.property_id
-                FROM rooms r
-                JOIN properties p ON r.property_id = p.property_id
-                WHERE r.room_id = %s AND p.admin_id = %s
-                """,
-                (room_id, current_user.id),
+                "SELECT room_id, property_id FROM rooms WHERE room_id = %s",
+                (room_id,),
             )
             room = cursor.fetchone()
             if not room:
-                flash("Room not found or permission denied.", "error")
+                flash("Room not found.", "error")
                 return redirect(url_for("admin.my_properties"))
 
             if not room_label or not monthly_rent:
@@ -512,27 +504,18 @@ def edit_room(room_id):
 
 
 @admin_bp.route("/rooms/<int:room_id>/delete", methods=["POST"])
-@login_required
+@admin_required
 def delete_room(room_id):
-    if not current_user.is_admin:
-        flash("Admin access required.", "error")
-        return redirect(url_for("public.browse"))
-
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                """
-                SELECT r.room_id, r.room_label, r.property_id
-                FROM rooms r
-                JOIN properties p ON r.property_id = p.property_id
-                WHERE r.room_id = %s AND p.admin_id = %s
-                """,
-                (room_id, current_user.id),
+                "SELECT room_id, room_label, property_id FROM rooms WHERE room_id = %s",
+                (room_id,),
             )
             room = cursor.fetchone()
             if not room:
-                flash("Room not found or permission denied.", "error")
+                flash("Room not found.", "error")
                 return redirect(url_for("admin.my_properties"))
 
             cursor.execute("SELECT COUNT(*) AS cnt FROM enquiries WHERE room_id = %s", (room_id,))
