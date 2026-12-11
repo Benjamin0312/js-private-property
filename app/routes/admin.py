@@ -1,13 +1,18 @@
+import io
 import json
 from datetime import datetime
 from functools import wraps
-from flask import Blueprint, render_template, redirect, url_for, request, flash, abort
+from flask import Blueprint, render_template, redirect, url_for, request, flash, abort, send_file
 from flask_login import login_required, current_user
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment
 from app.db import get_db_connection
 from app.services.storage_service import save_uploaded_file
 from app.services.pdf_service import (
     generate_lease_agreement_pdf,
+    generate_terms_declaration_pdf,
     generate_house_rules_pdf,
+    generate_combined_documents_pdf,
     DEFAULT_TEMPLATES,
     ensure_document_templates_table,
 )
@@ -622,7 +627,7 @@ def landlord_sign(enquiry_id):
                 """
                 SELECT e.*, u.full_name AS student_name, u.email AS student_email, u.phone AS student_phone,
                        p.name AS property_name, p.address, p.city,
-                       r.room_label, r.room_type, r.capacity, r.monthly_rent,
+                       r.room_label, r.room_type, r.capacity, r.monthly_rent, r.deposit_amount,
                        sa.form_data
                 FROM enquiries e
                 JOIN users u ON e.student_id = u.user_id
@@ -659,8 +664,22 @@ def landlord_sign(enquiry_id):
                 sig_bundle["landlord_signed_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S SAST")
                 sig_bundle["landlord_ip"] = client_ip
 
+                try:
+                    cursor.execute("ALTER TABLE enquiries ADD COLUMN combined_documents_path VARCHAR(500) NULL")
+                except Exception:
+                    pass
+
                 lease_pdf = generate_lease_agreement_pdf(enquiry, app_data, sig_bundle)
+                terms_pdf = generate_terms_declaration_pdf(enquiry, sig_bundle)
                 rules_pdf = generate_house_rules_pdf(enquiry, sig_bundle)
+                combined_pdf = generate_combined_documents_pdf(
+                    enquiry,
+                    app_data,
+                    sig_bundle,
+                    lease_url=lease_pdf,
+                    terms_url=terms_pdf,
+                    rules_url=rules_pdf,
+                )
 
                 cursor.execute(
                     """
@@ -668,14 +687,15 @@ def landlord_sign(enquiry_id):
                     SET status = 'Signed',
                         signed_lease_path = %s,
                         signed_house_rules_path = %s,
+                        combined_documents_path = %s,
                         signatures_json = %s,
                         landlord_signed = 1
                     WHERE enquiry_id = %s
                     """,
-                    (lease_pdf, rules_pdf, json.dumps(sig_bundle), enquiry_id),
+                    (lease_pdf, rules_pdf, combined_pdf, json.dumps(sig_bundle), enquiry_id),
                 )
 
-                flash("Landlord signature applied! Both Lease Agreement and House Rules PDFs are now fully signed.", "success")
+                flash("Landlord signature applied! Individual PDFs and your Combined Lease Pack PDF are ready.", "success")
                 return redirect(url_for("admin.enquiries_inbox"))
     finally:
         conn.close()
@@ -796,3 +816,124 @@ def reset_document_template(doc_key):
         conn.close()
 
     return redirect(url_for("admin.edit_document_templates", doc=doc_key))
+
+
+@admin_bp.route("/students/export-excel")
+@admin_required
+def export_students_excel():
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT e.enquiry_id, e.status, e.move_in_date, e.funding_type, e.created_at,
+                       u.full_name AS student_name, u.email AS student_email, u.phone AS student_phone,
+                       p.name AS property_name, p.city,
+                       r.room_label, r.room_type, r.monthly_rent, r.deposit_amount,
+                       sa.form_data
+                FROM enquiries e
+                JOIN users u ON e.student_id = u.user_id
+                JOIN properties p ON e.property_id = p.property_id
+                LEFT JOIN rooms r ON e.room_id = r.room_id
+                LEFT JOIN student_applications sa ON e.enquiry_id = sa.enquiry_id
+                WHERE e.status IN ('Application Open', 'Application Submitted', 'Student Signed', 'Signed')
+                ORDER BY p.name ASC, r.room_label ASC, u.full_name ASC
+                """
+            )
+            rows = cursor.fetchall()
+    finally:
+        conn.close()
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Active Students"
+
+    headers = [
+        "Property Name",
+        "Suburb / City",
+        "Room",
+        "Room Type",
+        "Student Full Name",
+        "ID / Passport Number",
+        "Student Number",
+        "Institution",
+        "Phone Number",
+        "Email Address",
+        "Home Address",
+        "Funding Type",
+        "Monthly Rent (R)",
+        "Deposit (R)",
+        "Move-In Date",
+        "Guardian / Next of Kin",
+        "Guardian Phone",
+        "Lease Status",
+    ]
+    ws.append(headers)
+
+    header_fill = PatternFill(start_color="1D4ED8", end_color="1D4ED8", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF", size=11)
+
+    for col_idx in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="left", vertical="center")
+    ws.row_dimensions[1].height = 24
+
+    for item in rows:
+        raw_form = item.get("form_data")
+        form_data = json.loads(raw_form) if isinstance(raw_form, str) else (raw_form or {})
+        sec1 = form_data.get("section_1_applicant", {}) if isinstance(form_data, dict) else {}
+        sec2 = form_data.get("section_2_academic", {}) if isinstance(form_data, dict) else {}
+        sec3 = form_data.get("section_3_guardian", {}) if isinstance(form_data, dict) else {}
+
+        rent_val = float(item.get("monthly_rent") or 0)
+        dep_val = float(item.get("deposit_amount") or 0)
+
+        ws.append([
+            item.get("property_name") or "",
+            item.get("city") or "",
+            item.get("room_label") or "Unassigned",
+            item.get("room_type") or "",
+            item.get("student_name") or "",
+            sec1.get("id_passport") or "",
+            sec2.get("student_number") or "",
+            sec2.get("institution") or "",
+            item.get("student_phone") or "",
+            item.get("student_email") or "",
+            sec1.get("home_address") or "",
+            item.get("funding_type") or "",
+            rent_val,
+            dep_val,
+            str(item.get("move_in_date") or ""),
+            sec3.get("guardian_name") or sec3.get("full_name") or "",
+            sec3.get("guardian_phone") or sec3.get("phone") or "",
+            item.get("status") or "",
+        ])
+
+    for row_idx in range(2, ws.max_row + 1):
+        ws.cell(row=row_idx, column=13).number_format = '"R"#,##0.00'
+        ws.cell(row=row_idx, column=14).number_format = '"R"#,##0.00'
+
+    for col in ws.columns:
+        max_len = 0
+        col_letter = col[0].column_letter
+        for cell in col:
+            val_str = str(cell.value or "")
+            if len(val_str) > max_len:
+                max_len = len(val_str)
+        ws.column_dimensions[col_letter].width = min(max_len + 4, 42)
+
+    ws.freeze_panes = "A2"
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    today_tag = datetime.now().strftime("%Y-%m-%d")
+    return send_file(
+        output,
+        as_attachment=True,
+        download_name=f"JS_Private_Property_Students_{today_tag}.xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )

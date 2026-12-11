@@ -3,6 +3,8 @@ import io
 import uuid
 import base64
 import html
+import urllib.request
+from pypdf import PdfWriter
 import re
 from datetime import datetime
 from flask import current_app
@@ -690,3 +692,51 @@ def generate_house_rules_pdf(enquiry_data, sig_bundle):
     )
 
     return upload_local_file_to_cloudinary(file_path, "leases", public_id=os.path.splitext(filename)[0])
+
+def generate_combined_documents_pdf(enquiry_data, app_data, sig_bundle, lease_url=None, terms_url=None, rules_url=None):
+    """Merges Lease Agreement, Terms & Declaration, and House Rules into one single PDF for the landlord."""
+    leases_dir = os.path.join(current_app.config["UPLOAD_FOLDER"], "leases")
+    os.makedirs(leases_dir, exist_ok=True)
+
+    clean_tenant = secure_filename(enquiry_data["student_name"].strip().replace(" ", "_"))
+    combined_filename = f"{clean_tenant}_Complete_Lease_Pack_{uuid.uuid4().hex[:6]}.pdf"
+    combined_path = os.path.join(leases_dir, combined_filename)
+
+    # Ensure we have all 3 up-to-date individual PDFs (regenerating with both signatures)
+    if not lease_url:
+        lease_url = generate_lease_agreement_pdf(enquiry_data, app_data, sig_bundle)
+    if not terms_url:
+        terms_url = generate_terms_declaration_pdf(enquiry_data, sig_bundle)
+    if not rules_url:
+        rules_url = generate_house_rules_pdf(enquiry_data, sig_bundle)
+
+    writer = PdfWriter()
+    temp_files = []
+
+    try:
+        for idx, doc_url in enumerate([lease_url, terms_url, rules_url]):
+            if not doc_url:
+                continue
+            temp_pdf = os.path.join(leases_dir, f"tmp_merge_{uuid.uuid4().hex[:6]}_{idx}.pdf")
+            if doc_url.startswith("http://") or doc_url.startswith("https://"):
+                urllib.request.urlretrieve(doc_url, temp_pdf)
+                temp_files.append(temp_pdf)
+                writer.append(temp_pdf)
+            else:
+                local_path = os.path.join(current_app.root_path, "static", doc_url)
+                if os.path.exists(local_path):
+                    writer.append(local_path)
+
+        with open(combined_path, "wb") as out_f:
+            writer.write(out_f)
+    finally:
+        writer.close()
+        for tf in temp_files:
+            if os.path.exists(tf):
+                os.remove(tf)
+
+    return upload_local_file_to_cloudinary(
+        combined_path,
+        "leases",
+        public_id=os.path.splitext(combined_filename)[0],
+    )

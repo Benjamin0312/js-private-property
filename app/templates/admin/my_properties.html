@@ -8,6 +8,10 @@
             <h1 class="text-3xl font-bold text-gray-900">My Properties</h1>
             <p class="text-sm text-gray-500 mt-1">Manage student residences, room availability, and monthly rates.</p>
         </div>
+<a href="{{ url_for('admin.export_students_excel') }}"
+   class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-semibold transition">
+    Download Students Excel (.xlsx)
+</a>
         <a href="{{ url_for('admin.add_property') }}"
            class="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition shadow-sm text-center">
             + Add New Property
