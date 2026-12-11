@@ -93,3 +93,167 @@ class User(UserMixin):
 
 def get_user_by_id(user_id):
     return User.get_by_id(user_id)
+
+
+def init_db_schema():
+    """Creates all required tables and seeds the default admin user if the database is empty."""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    user_id INT AUTO_INCREMENT PRIMARY KEY,
+                    full_name VARCHAR(120) NOT NULL,
+                    email VARCHAR(150) NOT NULL UNIQUE,
+                    phone VARCHAR(20),
+                    password_hash VARCHAR(255) NOT NULL,
+                    role ENUM('admin', 'student') DEFAULT 'student',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS properties (
+                    property_id INT AUTO_INCREMENT PRIMARY KEY,
+                    admin_id INT NOT NULL,
+                    name VARCHAR(150) NOT NULL,
+                    address VARCHAR(255) DEFAULT '',
+                    city VARCHAR(100) NOT NULL,
+                    property_type VARCHAR(50) DEFAULT 'Apartment',
+                    status VARCHAR(30) DEFAULT 'Active',
+                    min_price DECIMAL(10, 2) NULL,
+                    max_price DECIMAL(10, 2) NULL,
+                    max_occupancy INT DEFAULT 1,
+                    main_image_path VARCHAR(500) NULL,
+                    description TEXT,
+                    amenities TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (admin_id) REFERENCES users(user_id) ON DELETE CASCADE
+                )
+                """
+            )
+
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS property_media (
+                    media_id INT AUTO_INCREMENT PRIMARY KEY,
+                    property_id INT NOT NULL,
+                    media_type VARCHAR(20) DEFAULT 'image',
+                    file_path VARCHAR(500) NOT NULL,
+                    caption VARCHAR(150) DEFAULT 'Property Media',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (property_id) REFERENCES properties(property_id) ON DELETE CASCADE
+                )
+                """
+            )
+
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS rooms (
+                    room_id INT AUTO_INCREMENT PRIMARY KEY,
+                    property_id INT NOT NULL,
+                    room_label VARCHAR(100) NOT NULL,
+                    room_type VARCHAR(50) DEFAULT 'Single',
+                    capacity INT DEFAULT 1,
+                    monthly_rent DECIMAL(10, 2) NOT NULL,
+                    deposit_amount DECIMAL(10, 2) DEFAULT 0.00,
+                    is_available TINYINT(1) DEFAULT 1,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (property_id) REFERENCES properties(property_id) ON DELETE CASCADE
+                )
+                """
+            )
+
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS enquiries (
+                    enquiry_id INT AUTO_INCREMENT PRIMARY KEY,
+                    student_id INT NOT NULL,
+                    property_id INT NOT NULL,
+                    room_id INT NULL,
+                    move_in_date DATE NULL,
+                    funding_type VARCHAR(80) DEFAULT 'Self-Funded',
+                    message TEXT,
+                    status VARCHAR(50) DEFAULT 'Pending',
+                    signed_lease_path VARCHAR(500) NULL,
+                    signed_house_rules_path VARCHAR(500) NULL,
+                    combined_documents_path VARCHAR(500) NULL,
+                    signatures_json LONGTEXT NULL,
+                    landlord_signed TINYINT(1) DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (student_id) REFERENCES users(user_id) ON DELETE CASCADE,
+                    FOREIGN KEY (property_id) REFERENCES properties(property_id) ON DELETE CASCADE,
+                    FOREIGN KEY (room_id) REFERENCES rooms(room_id) ON DELETE SET NULL
+                )
+                """
+            )
+
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS student_applications (
+                    application_id INT AUTO_INCREMENT PRIMARY KEY,
+                    enquiry_id INT NOT NULL UNIQUE,
+                    form_data LONGTEXT NOT NULL,
+                    submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (enquiry_id) REFERENCES enquiries(enquiry_id) ON DELETE CASCADE
+                )
+                """
+            )
+
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS tickets (
+                    ticket_id INT AUTO_INCREMENT PRIMARY KEY,
+                    student_id INT NOT NULL,
+                    property_id INT NOT NULL,
+                    room_id INT NOT NULL,
+                    category VARCHAR(80) DEFAULT 'General',
+                    description TEXT NOT NULL,
+                    status VARCHAR(40) DEFAULT 'Open',
+                    admin_notes TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    resolved_at TIMESTAMP NULL,
+                    FOREIGN KEY (student_id) REFERENCES users(user_id) ON DELETE CASCADE,
+                    FOREIGN KEY (property_id) REFERENCES properties(property_id) ON DELETE CASCADE,
+                    FOREIGN KEY (room_id) REFERENCES rooms(room_id) ON DELETE CASCADE
+                )
+                """
+            )
+
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS favorites (
+                    favorite_id INT AUTO_INCREMENT PRIMARY KEY,
+                    student_id INT NOT NULL,
+                    property_id INT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY unique_fav (student_id, property_id),
+                    FOREIGN KEY (student_id) REFERENCES users(user_id) ON DELETE CASCADE,
+                    FOREIGN KEY (property_id) REFERENCES properties(property_id) ON DELETE CASCADE
+                )
+                """
+            )
+
+            from app.services.pdf_service import ensure_document_templates_table
+            ensure_document_templates_table(cursor)
+
+            # Seed default landlord admin account if no admin exists yet
+            cursor.execute("SELECT user_id FROM users WHERE role = 'admin' LIMIT 1")
+            if not cursor.fetchone():
+                cursor.execute(
+                    """
+                    INSERT INTO users (full_name, email, phone, password_hash, role)
+                    VALUES (%s, %s, %s, %s, 'admin')
+                    """,
+                    (
+                        "Juma Suddy",
+                        "admin@jsproperty.co.za",
+                        "0000000000",
+                        generate_password_hash("ChangeMe123!"),
+                    ),
+                )
+    finally:
+        conn.close()

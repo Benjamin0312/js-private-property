@@ -34,6 +34,9 @@ def create_app():
     app.register_blueprint(public_bp)
     app.register_blueprint(student_bp)
     app.register_blueprint(admin_bp)
+    from app.db import init_db_schema
+    with app.app_context():
+        init_db_schema()
 
     @app.context_processor
     def override_url_for():
