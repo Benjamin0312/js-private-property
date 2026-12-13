@@ -198,12 +198,23 @@ def init_db_schema():
 
             cursor.execute(
                 """
-                CREATE TABLE IF NOT EXISTS student_applications (
+               CREATE TABLE IF NOT EXISTS student_applications (
                     application_id INT AUTO_INCREMENT PRIMARY KEY,
                     enquiry_id INT NOT NULL UNIQUE,
+                    student_id INT NOT NULL,
+                    popia_consent TINYINT(1) DEFAULT 1,
                     form_data LONGTEXT NOT NULL,
+                    id_document_path VARCHAR(500) NULL,
+                    proof_of_address_path VARCHAR(500) NULL,
+                    recent_photo_path VARCHAR(500) NULL,
+                    proof_of_reg_path VARCHAR(500) NULL,
+                    academic_results_path VARCHAR(500) NULL,
+                    student_card_path VARCHAR(500) NULL,
+                    bursary_letter_path VARCHAR(500) NULL,
+                    nsfas_screenshot_path VARCHAR(500) NULL,
                     submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    FOREIGN KEY (enquiry_id) REFERENCES enquiries(enquiry_id) ON DELETE CASCADE
+                    FOREIGN KEY (enquiry_id) REFERENCES enquiries(enquiry_id) ON DELETE CASCADE,
+                    FOREIGN KEY (student_id) REFERENCES users(user_id) ON DELETE CASCADE
                 )
                 """
             )
