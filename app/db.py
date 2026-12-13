@@ -27,7 +27,6 @@ def get_db_connection():
         **ssl_args,
     )
 
-
 class User(UserMixin):
     def __init__(self, user_data=None, full_name=None, email=None, phone=None, password_hash=None, is_admin=0, user_id=None):
         if isinstance(user_data, dict):
@@ -37,7 +36,12 @@ class User(UserMixin):
             self.email = user_data.get("email", "")
             self.phone = user_data.get("phone")
             self.password_hash = user_data.get("password_hash", "")
-            self.is_admin = bool(user_data.get("is_admin", 0))
+            if "role" in user_data and user_data["role"] is not None:
+                self.role = user_data["role"]
+                self.is_admin = (self.role == "admin")
+            else:
+                self.is_admin = bool(user_data.get("is_admin", 0))
+                self.role = "admin" if self.is_admin else "student"
         else:
             self.id = user_id if user_id is not None else user_data
             self.user_id = self.id
@@ -50,8 +54,7 @@ class User(UserMixin):
             else:
                 self.phone = phone
                 self.is_admin = bool(is_admin)
-
-        self.role = "admin" if self.is_admin else "student"
+            self.role = "admin" if self.is_admin else "student"
 
     @staticmethod
     def get_by_id(user_id):
@@ -77,15 +80,16 @@ class User(UserMixin):
 
     @staticmethod
     def create(full_name, email, phone, password_hash, is_admin=0):
+        role = "admin" if is_admin else "student"
         conn = get_db_connection()
         try:
             with conn.cursor() as cursor:
                 cursor.execute(
                     """
-                    INSERT INTO users (full_name, email, phone, password_hash, is_admin)
+                    INSERT INTO users (full_name, email, phone, password_hash, role)
                     VALUES (%s, %s, %s, %s, %s)
                     """,
-                    (full_name, email, phone, password_hash, is_admin),
+                    (full_name, email, phone, password_hash, role),
                 )
                 return cursor.lastrowid
         finally:
