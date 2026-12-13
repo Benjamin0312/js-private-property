@@ -233,6 +233,7 @@ def init_db_schema():
                     category VARCHAR(80) DEFAULT 'General',
                     subject VARCHAR(200) NOT NULL DEFAULT '',
                     description TEXT NOT NULL,
+                    photo_path VARCHAR(500) NULL,
                     status VARCHAR(40) DEFAULT 'Open',
                     admin_notes TEXT,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
