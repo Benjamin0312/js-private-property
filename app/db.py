@@ -231,6 +231,7 @@ def init_db_schema():
                     property_id INT NOT NULL,
                     room_id INT NOT NULL,
                     category VARCHAR(80) DEFAULT 'General',
+                    subject VARCHAR(200) NOT NULL DEFAULT '',
                     description TEXT NOT NULL,
                     status VARCHAR(40) DEFAULT 'Open',
                     admin_notes TEXT,
